@@ -736,7 +736,8 @@
                             generationConfig: {
                                 responseModalities: ['AUDIO'],
                                 speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } }
-                            }
+                            },
+                            tools: [{ googleSearch: {} }]
                         }
                     }));
                     try {
