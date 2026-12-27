@@ -107,7 +107,7 @@
 
     <!-- Pannello log diagnostico (sempre visibile per debug immediato) -->
     <div id="debug-log" class="absolute bottom-24 left-3 right-3 sm:left-auto sm:right-4 sm:w-80 z-20 glass-panel rounded-xl p-2.5 text-[10px] font-mono text-emerald-300/90 max-h-28 overflow-y-auto pointer-events-auto border border-emerald-500/20">
-        <div>[Pronto] In attesa di connessione...</div>
+        <div>[Pronto] v2 AudioWorklet — in attesa di connessione...</div>
     </div>
 
     <!-- Barra controlli inferiore -->
@@ -476,7 +476,7 @@
                 state.isDemoPlaying ? 'bg-cyan-400 animate-pulse' : 'bg-emerald-400');
         });
 
-        // Pulsante connessione Gemini Live (WebSocket + Audio bidirezionale)
+        // Funzioni audio PCM & Base64
         function floatTo16BitPCM(float32Array) {
             const buffer = new ArrayBuffer(float32Array.length * 2);
             const view = new DataView(buffer);
