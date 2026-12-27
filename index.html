@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Avatar 3D per Gemini Live</title>
+    <title>Avatar 3D per Gemini Live v3</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Three.js r128 -->
@@ -52,7 +52,7 @@
             <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
             <div>
                 <h1 class="text-sm sm:text-base font-semibold leading-tight">Avatar Gemini Live</h1>
-                <p id="status-text" class="text-[11px] text-slate-300 leading-tight">Pronto (3D attivo)</p>
+                <p id="status-text" class="text-[11px] text-slate-300 leading-tight">Pronto (v3 attiva)</p>
             </div>
         </div>
 
@@ -107,7 +107,7 @@
 
     <!-- Pannello log diagnostico (sempre visibile per debug immediato) -->
     <div id="debug-log" class="absolute bottom-24 left-3 right-3 sm:left-auto sm:right-4 sm:w-80 z-20 glass-panel rounded-xl p-2.5 text-[10px] font-mono text-emerald-300/90 max-h-28 overflow-y-auto pointer-events-auto border border-emerald-500/20">
-        <div>[Pronto] v2 AudioWorklet — in attesa di connessione...</div>
+        <div>[Pronto] v3 AudioWorklet — in attesa di connessione...</div>
     </div>
 
     <!-- Barra controlli inferiore -->
@@ -472,7 +472,7 @@
         demoBtn.addEventListener('click', () => {
             state.isDemoPlaying = !state.isDemoPlaying;
             demoBtn.textContent = state.isDemoPlaying ? 'Ferma Test' : 'Test Animazione';
-            setStatus(state.isDemoPlaying ? 'Test animazione attivo' : 'Pronto (3D attivo)',
+            setStatus(state.isDemoPlaying ? 'Test animazione attivo' : 'Pronto (v3 attiva)',
                 state.isDemoPlaying ? 'bg-cyan-400 animate-pulse' : 'bg-emerald-400');
         });
 
@@ -603,16 +603,15 @@
                 micProcessor = new AudioWorkletNode(audioCtx, 'pcm-processor');
                 micProcessor.port.onmessage = (e) => handleAudioBuffer(e.data);
                 micSource.connect(micProcessor);
-                // Con AudioWorklet non serve collegare a audioCtx.destination:
-                // evita il rientro audio / conflitto con la voce di Gemini su Android/iOS
-                addLog('AudioWorklet attivato');
+                // Con AudioWorklet non colleghiamo a audioCtx.destination per evitare rientri/conflitti su mobile
+                addLog('AudioWorklet v3 attivato');
             } else {
                 // Fallback per browser molto vecchi
                 micProcessor = audioCtx.createScriptProcessor(4096, 1, 1);
                 micProcessor.onaudioprocess = (e) => handleAudioBuffer(e.inputBuffer.getChannelData(0));
                 micSource.connect(micProcessor);
                 micProcessor.connect(audioCtx.destination);
-                addLog('ScriptProcessor attivato (fallback)');
+                addLog('ScriptProcessor v3 attivato (fallback)');
             }
         }
 
@@ -677,7 +676,7 @@
             receivedChunks = 0;
             const logBox = document.getElementById('debug-log');
             if (logBox) logBox.innerHTML = '';
-            addLog('Avvio connessione Gemini Live...');
+            addLog('Avvio connessione Gemini Live v3...');
             // Sblocca subito AudioContext al tap dell'utente (necessario su Android/iOS)
             if (!audioCtx) {
                 audioCtx = new (window.AudioContext || window.webkitAudioContext)();
