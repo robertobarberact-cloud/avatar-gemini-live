@@ -603,7 +603,8 @@
                 micProcessor = new AudioWorkletNode(audioCtx, 'pcm-processor');
                 micProcessor.port.onmessage = (e) => handleAudioBuffer(e.data);
                 micSource.connect(micProcessor);
-                micProcessor.connect(audioCtx.destination);
+                // Con AudioWorklet non serve collegare a audioCtx.destination:
+                // evita il rientro audio / conflitto con la voce di Gemini su Android/iOS
                 addLog('AudioWorklet attivato');
             } else {
                 // Fallback per browser molto vecchi
@@ -726,6 +727,10 @@
                         }
                         if (data.serverContent?.interrupted) {
                             nextPlayTime = audioCtx ? audioCtx.currentTime : 0;
+                            addLog('Interruzione rilevata');
+                        }
+                        if (data.serverContent?.turnComplete) {
+                            addLog('Turno completato — in attesa di nuova domanda...');
                         }
                         const parts = data.serverContent?.modelTurn?.parts || [];
                         for (const p of parts) {
