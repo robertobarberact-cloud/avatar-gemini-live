@@ -149,6 +149,7 @@
         let blinkTimer = 0, isBlinking = false, blinkProgress = 0;
         let clock;
         let ws = null;
+        let isSetupComplete = false;
         let audioCtx = null;
         let micStream = null;
         let micProcessor = null;
@@ -523,7 +524,7 @@
             micSource = audioCtx.createMediaStreamSource(micStream);
             micProcessor = audioCtx.createScriptProcessor(4096, 1, 1);
             micProcessor.onaudioprocess = (e) => {
-                if (!ws || ws.readyState !== WebSocket.OPEN) return;
+                if (!ws || ws.readyState !== WebSocket.OPEN || !isSetupComplete) return;
                 const rawInput = e.inputBuffer.getChannelData(0);
                 // Feedback visivo anche quando parli tu
                 let sum = 0;
@@ -536,10 +537,12 @@
                 const base64Audio = arrayBufferToBase64(pcmBuffer);
                 ws.send(JSON.stringify({
                     realtimeInput: {
-                        audio: {
-                            mimeType: 'audio/pcm;rate=16000',
-                            data: base64Audio
-                        }
+                        mediaChunks: [
+                            {
+                                mimeType: 'audio/pcm;rate=16000',
+                                data: base64Audio
+                            }
+                        ]
                     }
                 }));
             };
@@ -610,6 +613,7 @@
                 ws = new WebSocket(url);
                 ws.onopen = async () => {
                     state.isConnected = true;
+                    isSetupComplete = false;
                     connectBtn.textContent = 'Ferma Sessione';
                     setStatus('Connesso — attiva microfono...', 'bg-emerald-400 animate-pulse');
                     const voiceName = document.getElementById('voice-select').value;
@@ -635,6 +639,10 @@
                     try {
                         const raw = event.data instanceof Blob ? await event.data.text() : event.data;
                         const data = JSON.parse(raw);
+                        if (data.setupComplete) {
+                            isSetupComplete = true;
+                            return;
+                        }
                         if (data.serverContent?.interrupted) {
                             nextPlayTime = audioCtx ? audioCtx.currentTime : 0;
                         }
@@ -655,39 +663,13 @@
                 ws.onclose = (ev) => {
                     stopMicrophone();
                     state.isConnected = false;
+                    isSetupComplete = false;
                     connectBtn.textContent = 'Avvia Gemini Live';
                     const reason = ev.reason ? ` (${ev.reason})` : '';
                     setStatus('Disconnesso' + reason, 'bg-amber-400');
                     if (ev.code !== 1000 && ev.code !== 1005) {
                         showToast(`Sessione chiusa: ${ev.code}${reason}`, 5000);
                     }
-                };
-                ws.onmessage = async (event) => {
-                    try {
-                        const raw = event.data instanceof Blob ? await event.data.text() : event.data;
-                        const data = JSON.parse(raw);
-                        if (data.serverContent?.interrupted) {
-                            nextPlayTime = audioCtx ? audioCtx.currentTime : 0;
-                        }
-                        const parts = data.serverContent?.modelTurn?.parts || [];
-                        for (const p of parts) {
-                            if (p.inlineData && p.inlineData.mimeType?.startsWith('audio/')) {
-                                playPcmChunk(p.inlineData.data);
-                            }
-                        }
-                    } catch (parseErr) {
-                        // Ignora eventuali frame non JSON
-                    }
-                };
-                ws.onerror = () => {
-                    showToast('Errore di connessione WebSocket. Verifica la chiave API.');
-                    setStatus('Errore connessione', 'bg-rose-500');
-                };
-                ws.onclose = () => {
-                    stopMicrophone();
-                    state.isConnected = false;
-                    connectBtn.textContent = 'Avvia Gemini Live';
-                    setStatus('Pronto (3D attivo)', 'bg-emerald-400');
                 };
             } catch (err) {
                 showToast('Impossibile avviare la connessione: ' + err.message);
