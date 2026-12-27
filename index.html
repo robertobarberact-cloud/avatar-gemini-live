@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Avatar 3D per Gemini Live v5</title>
+    <title>Avatar 3D per Gemini Live v8</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Three.js r128 -->
@@ -52,7 +52,7 @@
             <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
             <div>
                 <h1 class="text-sm sm:text-base font-semibold leading-tight">Avatar Gemini Live</h1>
-                <p id="status-text" class="text-[11px] text-slate-300 leading-tight">Pronto (v5 attiva)</p>
+                <p id="status-text" class="text-[11px] text-slate-300 leading-tight">Pronto (v8 attiva)</p>
             </div>
         </div>
 
@@ -107,7 +107,7 @@
 
     <!-- Pannello log diagnostico -->
     <div id="debug-log" class="absolute bottom-24 left-3 right-3 sm:left-auto sm:right-4 sm:w-80 z-20 glass-panel rounded-xl p-2.5 text-[10px] font-mono text-emerald-300/90 max-h-28 overflow-y-auto pointer-events-auto border border-emerald-500/20">
-        <div>[Pronto] v7 SilentGain 0.0001 + Fix Android — in attesa...</div>
+        <div>[Pronto] v8 Interruzioni Audio + Google Search — in attesa...</div>
     </div>
 
     <!-- Barra controlli inferiore -->
@@ -161,6 +161,7 @@
         let micSource = null;
         let silentGain = null;
         let nextPlayTime = 0;
+        let activeAudioSources = [];
 
         // UI helper per messaggi (mai alert())
         let toastTimer = null;
@@ -461,15 +462,29 @@
         demoBtn.addEventListener('click', () => {
             state.isDemoPlaying = !state.isDemoPlaying;
             demoBtn.textContent = state.isDemoPlaying ? 'Ferma Test' : 'Test Animazione';
-            setStatus(state.isDemoPlaying ? 'Test animazione attivo' : 'Pronto (v5 attiva)',
+            setStatus(state.isDemoPlaying ? 'Test animazione attivo' : 'Pronto (v8 attiva)',
                 state.isDemoPlaying ? 'bg-cyan-400 animate-pulse' : 'bg-emerald-400');
         });
+
+        // Ferma immediatamente tutti i chunk audio in riproduzione o in coda
+        function stopAllAudioPlayback() {
+            while (activeAudioSources.length > 0) {
+                const src = activeAudioSources.pop();
+                try {
+                    src.onended = null;
+                    src.stop();
+                    src.disconnect();
+                } catch (e) {}
+            }
+            nextPlayTime = audioCtx ? audioCtx.currentTime : 0;
+            state.audioLevel = 0;
+        }
 
         // Clean-up completo di sessione, microfono e AudioContext
         function cleanupSession(closeAudioCtx = false) {
             isSetupComplete = false;
             state.isConnected = false;
-            nextPlayTime = 0;
+            stopAllAudioPlayback();
 
             if (micProcessor) {
                 try { micProcessor.disconnect(); } catch (e) {}
@@ -690,6 +705,16 @@
             if (nextPlayTime < now) nextPlayTime = now;
             source.start(nextPlayTime);
             nextPlayTime += buffer.duration;
+
+            activeAudioSources.push(source);
+            source.onended = () => {
+                const idx = activeAudioSources.indexOf(source);
+                if (idx !== -1) activeAudioSources.splice(idx, 1);
+                try {
+                    source.disconnect();
+                    outGain.disconnect();
+                } catch (e) {}
+            };
         }
 
         connectBtn.addEventListener('click', () => {
@@ -712,7 +737,7 @@
             receivedChunks = 0;
             const logBox = document.getElementById('debug-log');
             if (logBox) logBox.innerHTML = '';
-            addLog('Avvio connessione Gemini Live v7...');
+            addLog('Avvio connessione Gemini Live v8...');
 
             audioCtx = new (window.AudioContext || window.webkitAudioContext)();
             audioCtx.resume().then(() => {
@@ -761,8 +786,8 @@
                             return;
                         }
                         if (data.serverContent?.interrupted) {
-                            nextPlayTime = audioCtx ? audioCtx.currentTime : 0;
-                            addLog('Interruzione rilevata');
+                            stopAllAudioPlayback();
+                            addLog('Interruzione rilevata: audio precedente fermato');
                         }
                         if (data.serverContent?.turnComplete) {
                             addLog('Turno completato — in attesa di nuova domanda...');
