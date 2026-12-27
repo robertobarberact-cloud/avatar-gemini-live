@@ -105,6 +105,9 @@
     <!-- Messaggio toast / avviso non bloccante -->
     <div id="toast" class="hidden absolute top-20 left-1/2 -translate-x-1/2 z-30 glass-panel rounded-xl px-4 py-2 text-xs sm:text-sm text-amber-200 border border-amber-400/30 shadow-xl max-w-[90%] text-center"></div>
 
+    <!-- Pannello log diagnostico (compatto, per capire lo stato della connessione) -->
+    <div id="debug-log" class="hidden absolute bottom-24 left-3 right-3 sm:left-auto sm:right-4 sm:w-80 z-20 glass-panel rounded-xl p-2.5 text-[10px] font-mono text-emerald-300/90 max-h-28 overflow-y-auto pointer-events-auto border border-emerald-500/20"></div>
+
     <!-- Barra controlli inferiore -->
     <footer class="absolute bottom-4 left-0 right-0 z-10 px-4 flex justify-center pointer-events-none">
         <div class="glass-panel rounded-3xl p-2 flex items-center gap-2 sm:gap-3 pointer-events-auto shadow-2xl">
@@ -166,10 +169,18 @@
             toastTimer = setTimeout(() => el.classList.add('hidden'), duration);
         }
 
-        function setStatus(text, colorClass = 'bg-emerald-400') {
-            document.getElementById('status-text').textContent = text;
-            const dot = document.getElementById('status-dot');
-            dot.className = `w-2.5 h-2.5 rounded-full ${colorClass}`;
+        let sentChunks = 0;
+        let receivedChunks = 0;
+        function addLog(msg) {
+            const box = document.getElementById('debug-log');
+            if (!box) return;
+            box.classList.remove('hidden');
+            const line = document.createElement('div');
+            const time = new Date().toLocaleTimeString('it-IT', { hour12: false });
+            line.textContent = `[${time}] ${msg}`;
+            box.appendChild(line);
+            while (box.children.length > 20) box.removeChild(box.firstChild);
+            box.scrollTop = box.scrollHeight;
         }
 
         function initScene() {
@@ -545,6 +556,10 @@
                         ]
                     }
                 }));
+                sentChunks++;
+                if (sentChunks === 1 || sentChunks % 20 === 0) {
+                    addLog(`Audio inviato: ${sentChunks} pacchetti (rms: ${rms.toFixed(3)})`);
+                }
             };
             micSource.connect(micProcessor);
             micProcessor.connect(audioCtx.destination);
@@ -607,11 +622,24 @@
                 showToast('Inserisci prima la tua chiave API Gemini nelle impostazioni.');
                 return;
             }
+            sentChunks = 0;
+            receivedChunks = 0;
+            const logBox = document.getElementById('debug-log');
+            if (logBox) logBox.innerHTML = '';
+            addLog('Avvio connessione Gemini Live...');
+            // Sblocca subito AudioContext al tap dell'utente (necessario su Android/iOS)
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
             setStatus('Connessione in corso...', 'bg-amber-400 animate-pulse');
             try {
                 const url = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(key)}`;
                 ws = new WebSocket(url);
                 ws.onopen = async () => {
+                    addLog('WebSocket aperto. Invio setup...');
                     state.isConnected = true;
                     isSetupComplete = false;
                     connectBtn.textContent = 'Ferma Sessione';
@@ -628,9 +656,11 @@
                     }));
                     try {
                         await startMicrophone();
+                        addLog(`Microfono attivo (${audioCtx.sampleRate}Hz -> 16000Hz)`);
                         setStatus('In ascolto (Gemini Live attivo)', 'bg-emerald-400 animate-pulse');
                         showToast('Connesso! Parla pure nel microfono.');
                     } catch (micErr) {
+                        addLog('ERRORE microfono: ' + micErr.message);
                         showToast('Microfono bloccato: ' + micErr.message);
                         setStatus('Connesso (senza microfono)', 'bg-amber-400');
                     }
@@ -641,6 +671,7 @@
                         const data = JSON.parse(raw);
                         if (data.setupComplete) {
                             isSetupComplete = true;
+                            addLog('setupComplete ricevuto! Inizio invio audio.');
                             return;
                         }
                         if (data.serverContent?.interrupted) {
@@ -649,14 +680,19 @@
                         const parts = data.serverContent?.modelTurn?.parts || [];
                         for (const p of parts) {
                             if (p.inlineData && p.inlineData.mimeType?.startsWith('audio/')) {
+                                receivedChunks++;
+                                if (receivedChunks === 1 || receivedChunks % 15 === 0) {
+                                    addLog(`Risposta audio ricevuta: ${receivedChunks} chunk`);
+                                }
                                 playPcmChunk(p.inlineData.data);
                             }
                         }
                     } catch (parseErr) {
-                        // Ignora eventuali frame non JSON
+                        addLog('Errore parsing messaggio server');
                     }
                 };
                 ws.onerror = () => {
+                    addLog('ERRORE WebSocket!');
                     showToast('Errore di connessione WebSocket. Verifica la chiave API.');
                     setStatus('Errore connessione', 'bg-rose-500');
                 };
@@ -666,12 +702,14 @@
                     isSetupComplete = false;
                     connectBtn.textContent = 'Avvia Gemini Live';
                     const reason = ev.reason ? ` (${ev.reason})` : '';
+                    addLog(`Chiuso: code=${ev.code}${reason}`);
                     setStatus('Disconnesso' + reason, 'bg-amber-400');
                     if (ev.code !== 1000 && ev.code !== 1005) {
                         showToast(`Sessione chiusa: ${ev.code}${reason}`, 5000);
                     }
                 };
             } catch (err) {
+                addLog('Eccezione: ' + err.message);
                 showToast('Impossibile avviare la connessione: ' + err.message);
             }
         });
@@ -683,4 +721,3 @@
     </script>
 </body>
 </html>
-```
