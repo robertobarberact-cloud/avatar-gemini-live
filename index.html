@@ -107,7 +107,7 @@
 
     <!-- Pannello log diagnostico -->
     <div id="debug-log" class="absolute bottom-24 left-3 right-3 sm:left-auto sm:right-4 sm:w-80 z-20 glass-panel rounded-xl p-2.5 text-[10px] font-mono text-emerald-300/90 max-h-28 overflow-y-auto pointer-events-auto border border-emerald-500/20">
-        <div>[Pronto] v6 Audio Resume + Worklet Fix — in attesa...</div>
+        <div>[Pronto] v7 SilentGain 0.0001 + Fix Android — in attesa...</div>
     </div>
 
     <!-- Barra controlli inferiore -->
@@ -608,7 +608,7 @@
             };
 
             silentGain = audioCtx.createGain();
-            silentGain.gain.value = 0;
+            silentGain.gain.value = 0.0001; // Impercettibile ma mantiene attivo l'AudioWorklet su Android
             silentGain.connect(audioCtx.destination);
 
             if (audioCtx.audioWorklet) {
@@ -642,16 +642,22 @@
                 URL.revokeObjectURL(workletUrl);
 
                 micProcessor = new AudioWorkletNode(audioCtx, 'pcm-processor');
-                micProcessor.port.onmessage = (e) => handleAudioBuffer(e.data);
+                micProcessor.port.onmessage = (e) => {
+                    try {
+                        handleAudioBuffer(e.data);
+                    } catch (err) {
+                        addLog('ERRORE worklet: ' + err.message);
+                    }
+                };
                 micSource.connect(micProcessor);
                 micProcessor.connect(silentGain);
-                addLog('AudioWorklet v5 + SilentGain attivato');
+                addLog('AudioWorklet v7 attivato');
             } else {
                 micProcessor = audioCtx.createScriptProcessor(4096, 1, 1);
                 micProcessor.onaudioprocess = (e) => handleAudioBuffer(e.inputBuffer.getChannelData(0));
                 micSource.connect(micProcessor);
                 micProcessor.connect(silentGain);
-                addLog('ScriptProcessor v5 attivato (fallback)');
+                addLog('ScriptProcessor v7 attivato (fallback)');
             }
         }
 
@@ -706,7 +712,7 @@
             receivedChunks = 0;
             const logBox = document.getElementById('debug-log');
             if (logBox) logBox.innerHTML = '';
-            addLog('Avvio connessione Gemini Live v6...');
+            addLog('Avvio connessione Gemini Live v7...');
 
             audioCtx = new (window.AudioContext || window.webkitAudioContext)();
             audioCtx.resume().then(() => {
