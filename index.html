@@ -535,17 +535,16 @@
             }
             micStream = await navigator.mediaDevices.getUserMedia({
                 audio: {
-                    channelCount: 1
+                    channelCount: 1,
+                    echoCancellation: true,
+                    noiseSuppression: false,
+                    autoGainControl: true
                 }
             });
             micSource = audioCtx.createMediaStreamSource(micStream);
-            micProcessor = audioCtx.createScriptProcessor(4096, 1, 1);
-            const silentGain = audioCtx.createGain();
-            silentGain.gain.value = 0;
-            micProcessor.onaudioprocess = (e) => {
+
+            const handleAudioBuffer = (rawInput) => {
                 if (!ws || ws.readyState !== WebSocket.OPEN || !isSetupComplete) return;
-                const rawInput = e.inputBuffer.getChannelData(0);
-                // Feedback visivo anche quando parli tu
                 let sum = 0;
                 for (let i = 0; i < rawInput.length; i++) sum += rawInput[i] * rawInput[i];
                 const rms = Math.sqrt(sum / rawInput.length);
@@ -569,9 +568,51 @@
                     addLog(`Audio inviato: ${sentChunks} pacchetti (rms: ${rms.toFixed(3)})`);
                 }
             };
-            micSource.connect(micProcessor);
-            micProcessor.connect(silentGain);
-            silentGain.connect(audioCtx.destination);
+
+            // Usa AudioWorklet moderno (molto più affidabile su Android/iOS) con accumulo di 2048 campioni
+            if (audioCtx.audioWorklet) {
+                const workletCode = `
+                    class PCMProcessor extends AudioWorkletProcessor {
+                        constructor() {
+                            super();
+                            this.buffer = new Float32Array(2048);
+                            this.offset = 0;
+                        }
+                        process(inputs) {
+                            const input = inputs[0];
+                            if (input && input[0]) {
+                                const channel = input[0];
+                                for (let i = 0; i < channel.length; i++) {
+                                    this.buffer[this.offset++] = channel[i];
+                                    if (this.offset >= this.buffer.length) {
+                                        this.port.postMessage(this.buffer.slice());
+                                        this.offset = 0;
+                                    }
+                                }
+                            }
+                            return true;
+                        }
+                    }
+                    registerProcessor('pcm-processor', PCMProcessor);
+                `;
+                const blob = new Blob([workletCode], { type: 'application/javascript' });
+                const workletUrl = URL.createObjectURL(blob);
+                await audioCtx.audioWorklet.addModule(workletUrl);
+                URL.revokeObjectURL(workletUrl);
+
+                micProcessor = new AudioWorkletNode(audioCtx, 'pcm-processor');
+                micProcessor.port.onmessage = (e) => handleAudioBuffer(e.data);
+                micSource.connect(micProcessor);
+                micProcessor.connect(audioCtx.destination);
+                addLog('AudioWorklet attivato');
+            } else {
+                // Fallback per browser molto vecchi
+                micProcessor = audioCtx.createScriptProcessor(4096, 1, 1);
+                micProcessor.onaudioprocess = (e) => handleAudioBuffer(e.inputBuffer.getChannelData(0));
+                micSource.connect(micProcessor);
+                micProcessor.connect(audioCtx.destination);
+                addLog('ScriptProcessor attivato (fallback)');
+            }
         }
 
         function stopMicrophone() {
