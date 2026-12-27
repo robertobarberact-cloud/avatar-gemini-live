@@ -1,4 +1,3 @@
-```html
 <!DOCTYPE html>
 <html lang="it">
 <head>
@@ -485,9 +484,30 @@
             return new Int16Array(bytes.buffer);
         }
 
+        function downsampleBuffer(buffer, inputRate, outputRate) {
+            if (inputRate === outputRate) return buffer;
+            const ratio = inputRate / outputRate;
+            const newLength = Math.round(buffer.length / ratio);
+            const result = new Float32Array(newLength);
+            let offsetResult = 0;
+            let offsetBuffer = 0;
+            while (offsetResult < result.length) {
+                const nextOffsetBuffer = Math.round((offsetResult + 1) * ratio);
+                let accum = 0, count = 0;
+                for (let i = offsetBuffer; i < nextOffsetBuffer && i < buffer.length; i++) {
+                    accum += buffer[i];
+                    count++;
+                }
+                result[offsetResult] = count > 0 ? accum / count : 0;
+                offsetResult++;
+                offsetBuffer = nextOffsetBuffer;
+            }
+            return result;
+        }
+
         async function startMicrophone() {
             if (!audioCtx) {
-                audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
             }
             if (audioCtx.state === 'suspended') {
                 await audioCtx.resume();
@@ -504,21 +524,22 @@
             micProcessor = audioCtx.createScriptProcessor(4096, 1, 1);
             micProcessor.onaudioprocess = (e) => {
                 if (!ws || ws.readyState !== WebSocket.OPEN) return;
-                const input = e.inputBuffer.getChannelData(0);
-                // Piccolo feedback visivo anche quando parli tu
+                const rawInput = e.inputBuffer.getChannelData(0);
+                // Feedback visivo anche quando parli tu
                 let sum = 0;
-                for (let i = 0; i < input.length; i++) sum += input[i] * input[i];
-                const rms = Math.sqrt(sum / input.length);
-                if (rms > 0.02) state.audioLevel = Math.max(state.audioLevel, Math.min(1, rms * 4));
+                for (let i = 0; i < rawInput.length; i++) sum += rawInput[i] * rawInput[i];
+                const rms = Math.sqrt(sum / rawInput.length);
+                if (rms > 0.015) state.audioLevel = Math.max(state.audioLevel, Math.min(1, rms * 4.5));
 
-                const pcmBuffer = floatTo16BitPCM(input);
+                const input16k = downsampleBuffer(rawInput, audioCtx.sampleRate, 16000);
+                const pcmBuffer = floatTo16BitPCM(input16k);
                 const base64Audio = arrayBufferToBase64(pcmBuffer);
                 ws.send(JSON.stringify({
                     realtimeInput: {
-                        mediaChunks: [{
+                        audio: {
                             mimeType: 'audio/pcm;rate=16000',
                             data: base64Audio
-                        }]
+                        }
                     }
                 }));
             };
@@ -594,7 +615,7 @@
                     const voiceName = document.getElementById('voice-select').value;
                     ws.send(JSON.stringify({
                         setup: {
-                            model: 'models/gemini-2.0-flash-exp',
+                            model: 'models/gemini-2.5-flash-native-audio-preview-09-2025',
                             generationConfig: {
                                 responseModalities: ['AUDIO'],
                                 speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } }
@@ -608,6 +629,37 @@
                     } catch (micErr) {
                         showToast('Microfono bloccato: ' + micErr.message);
                         setStatus('Connesso (senza microfono)', 'bg-amber-400');
+                    }
+                };
+                ws.onmessage = async (event) => {
+                    try {
+                        const raw = event.data instanceof Blob ? await event.data.text() : event.data;
+                        const data = JSON.parse(raw);
+                        if (data.serverContent?.interrupted) {
+                            nextPlayTime = audioCtx ? audioCtx.currentTime : 0;
+                        }
+                        const parts = data.serverContent?.modelTurn?.parts || [];
+                        for (const p of parts) {
+                            if (p.inlineData && p.inlineData.mimeType?.startsWith('audio/')) {
+                                playPcmChunk(p.inlineData.data);
+                            }
+                        }
+                    } catch (parseErr) {
+                        // Ignora eventuali frame non JSON
+                    }
+                };
+                ws.onerror = () => {
+                    showToast('Errore di connessione WebSocket. Verifica la chiave API.');
+                    setStatus('Errore connessione', 'bg-rose-500');
+                };
+                ws.onclose = (ev) => {
+                    stopMicrophone();
+                    state.isConnected = false;
+                    connectBtn.textContent = 'Avvia Gemini Live';
+                    const reason = ev.reason ? ` (${ev.reason})` : '';
+                    setStatus('Disconnesso' + reason, 'bg-amber-400');
+                    if (ev.code !== 1000 && ev.code !== 1005) {
+                        showToast(`Sessione chiusa: ${ev.code}${reason}`, 5000);
                     }
                 };
                 ws.onmessage = async (event) => {
