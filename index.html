@@ -107,7 +107,7 @@
 
     <!-- Pannello log diagnostico -->
     <div id="debug-log" class="absolute bottom-24 left-3 right-3 sm:left-auto sm:right-4 sm:w-80 z-20 glass-panel rounded-xl p-2.5 text-[10px] font-mono text-emerald-300/90 max-h-28 overflow-y-auto pointer-events-auto border border-emerald-500/20">
-        <div>[Pronto] v5 Clean-up + AudioWorklet — in attesa...</div>
+        <div>[Pronto] v6 Audio Resume + Worklet Fix — in attesa...</div>
     </div>
 
     <!-- Barra controlli inferiore -->
@@ -657,6 +657,9 @@
 
         function playPcmChunk(base64Data) {
             if (!audioCtx || audioCtx.state === 'closed') return;
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume().catch(() => {});
+            }
             const int16 = base64ToInt16Array(base64Data);
             const float32 = new Float32Array(int16.length);
             let sum = 0;
@@ -672,7 +675,10 @@
             buffer.getChannelData(0).set(float32);
             const source = audioCtx.createBufferSource();
             source.buffer = buffer;
-            source.connect(audioCtx.destination);
+            const outGain = audioCtx.createGain();
+            outGain.gain.value = 1.0;
+            source.connect(outGain);
+            outGain.connect(audioCtx.destination);
 
             const now = audioCtx.currentTime;
             if (nextPlayTime < now) nextPlayTime = now;
@@ -700,12 +706,12 @@
             receivedChunks = 0;
             const logBox = document.getElementById('debug-log');
             if (logBox) logBox.innerHTML = '';
-            addLog('Avvio connessione Gemini Live v5...');
+            addLog('Avvio connessione Gemini Live v6...');
 
             audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-            if (audioCtx.state === 'suspended') {
-                audioCtx.resume();
-            }
+            audioCtx.resume().then(() => {
+                addLog(`AudioContext stato: ${audioCtx.state}`);
+            }).catch(() => {});
 
             setStatus('Connessione in corso...', 'bg-amber-400 animate-pulse');
             try {
