@@ -1,0 +1,652 @@
+```html
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Avatar 3D per Gemini Live</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js r128 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Google Font: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle at 50% 35%, #1e293b 0%, #0f172a 55%, #020617 100%);
+            color: #f8fafc;
+            touch-action: none;
+        }
+        #canvas-container {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.72);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(148, 163, 184, 0.2);
+        }
+    </style>
+</head>
+<body class="relative select-none">
+    <!-- Area 3D a schermo intero -->
+    <div id="canvas-container"></div>
+
+    <!-- Intestazione compatta in alto -->
+    <header class="absolute top-0 left-0 right-0 z-10 p-3 sm:p-4 flex items-center justify-between pointer-events-none">
+        <div class="glass-panel rounded-2xl px-3 py-2 sm:px-4 flex items-center gap-2.5 pointer-events-auto shadow-lg">
+            <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
+            <div>
+                <h1 class="text-sm sm:text-base font-semibold leading-tight">Avatar Gemini Live</h1>
+                <p id="status-text" class="text-[11px] text-slate-300 leading-tight">Pronto (3D attivo)</p>
+            </div>
+        </div>
+
+        <button id="toggle-settings-btn" type="button"
+            class="glass-panel rounded-2xl px-3 py-2 sm:px-4 text-xs sm:text-sm font-medium text-slate-100 hover:bg-slate-800/80 active:scale-95 transition pointer-events-auto shadow-lg">
+            Impostazioni
+        </button>
+    </header>
+
+    <!-- Pannello impostazioni (chiave API, tema occhi, voce) -->
+    <div id="settings-panel" class="hidden absolute top-16 right-3 sm:right-4 z-20 w-[calc(100%-1.5rem)] max-w-sm glass-panel rounded-2xl p-4 shadow-2xl space-y-3">
+        <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold">Configurazione Gemini Live</h2>
+            <button id="close-settings-btn" type="button" class="text-slate-400 hover:text-white text-sm px-2 py-1">Chiudi</button>
+        </div>
+
+        <div>
+            <label for="api-key-input" class="block text-xs text-slate-300 mb-1">Chiave API Gemini (salvata solo nel browser)</label>
+            <input id="api-key-input" type="password" placeholder="AIza..."
+                class="w-full rounded-xl bg-slate-900/90 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-cyan-500">
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+            <div>
+                <label for="voice-select" class="block text-xs text-slate-300 mb-1">Voce</label>
+                <select id="voice-select" class="w-full rounded-xl bg-slate-900/90 border border-slate-700 px-2.5 py-2 text-xs text-white focus:outline-none focus:ring-2 focus:ring-cyan-500">
+                    <option value="Puck">Puck (Maschile/Dinamica)</option>
+                    <option value="Charon">Charon (Maschile/Calma)</option>
+                    <option value="Orus">Orus (Maschile/Decisa)</option>
+                    <option value="Kore">Kore (Femminile/Chiara)</option>
+                    <option value="Aoede">Aoede (Femminile/Dolce)</option>
+                </select>
+            </div>
+            <div>
+                <label for="theme-select" class="block text-xs text-slate-300 mb-1">Colore Iride / Luce</label>
+                <select id="theme-select" class="w-full rounded-xl bg-slate-900/90 border border-slate-700 px-2.5 py-2 text-xs text-white focus:outline-none focus:ring-2 focus:ring-cyan-500">
+                    <option value="cyan">Azzurro / Ciano</option>
+                    <option value="emerald">Verde Smeraldo</option>
+                    <option value="amber">Ambra / Nocciola</option>
+                    <option value="violet">Viola</option>
+                </select>
+            </div>
+        </div>
+
+        <p class="text-[11px] text-slate-400 leading-relaxed">
+            Su iPhone e Android, per usare il microfono in tempo reale pubblica questo singolo file HTML su HTTPS (es. GitHub Pages o Cloudflare Pages).
+        </p>
+    </div>
+
+    <!-- Messaggio toast / avviso non bloccante -->
+    <div id="toast" class="hidden absolute top-20 left-1/2 -translate-x-1/2 z-30 glass-panel rounded-xl px-4 py-2 text-xs sm:text-sm text-amber-200 border border-amber-400/30 shadow-xl max-w-[90%] text-center"></div>
+
+    <!-- Barra controlli inferiore -->
+    <footer class="absolute bottom-4 left-0 right-0 z-10 px-4 flex justify-center pointer-events-none">
+        <div class="glass-panel rounded-3xl p-2 flex items-center gap-2 sm:gap-3 pointer-events-auto shadow-2xl">
+            <button id="demo-btn" type="button"
+                class="rounded-2xl px-4 py-3 text-xs sm:text-sm font-medium bg-slate-800/90 hover:bg-slate-700 text-slate-100 active:scale-95 transition">
+                Test Animazione
+            </button>
+            <button id="connect-btn" type="button"
+                class="rounded-2xl px-5 py-3 text-xs sm:text-sm font-semibold bg-cyan-500 hover:bg-cyan-400 text-slate-950 active:scale-95 transition shadow-[0_0_20px_rgba(6,182,212,0.4)]">
+                Avvia Gemini Live
+            </button>
+        </div>
+    </footer>
+
+    <script>
+        // Stato applicazione
+        const state = {
+            theme: 'cyan',
+            audioLevel: 0,
+            isDemoPlaying: false,
+            isConnected: false,
+            targetRotX: 0,
+            targetRotY: 0,
+            isDragging: false,
+            lastPointerX: 0,
+            lastPointerY: 0
+        };
+
+        const themes = {
+            cyan: { primary: 0x38bdf8, hex: '#38bdf8' },
+            emerald: { primary: 0x34d399, hex: '#34d399' },
+            amber: { primary: 0xfbbf24, hex: '#fbbf24' },
+            violet: { primary: 0xa78bfa, hex: '#a78bfa' }
+        };
+
+        // Riferimenti Three.js globali
+        let scene, camera, renderer, headGroup;
+        let coreMesh, innerCore, wireMesh, ring1, ring2, ring3, particles;
+        let coreMat, innerCoreMat, wireMat, ringMat1, ringMat2, ringMat3, particleMat;
+        let leftEye, rightEye, eyeMat;
+        let leftBrow, rightBrow;
+        let blinkTimer = 0, isBlinking = false, blinkProgress = 0;
+        let clock;
+        let ws = null;
+        let audioCtx = null;
+        let micStream = null;
+        let micProcessor = null;
+        let micSource = null;
+        let nextPlayTime = 0;
+
+        // UI helper per messaggi (mai alert())
+        let toastTimer = null;
+        function showToast(msg, duration = 3500) {
+            const el = document.getElementById('toast');
+            el.textContent = msg;
+            el.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => el.classList.add('hidden'), duration);
+        }
+
+        function setStatus(text, colorClass = 'bg-emerald-400') {
+            document.getElementById('status-text').textContent = text;
+            const dot = document.getElementById('status-dot');
+            dot.className = `w-2.5 h-2.5 rounded-full ${colorClass}`;
+        }
+
+        function initScene() {
+            const container = document.getElementById('canvas-container');
+            scene = new THREE.Scene();
+            clock = new THREE.Clock();
+
+            camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 100);
+            camera.position.set(0, 0, 5.2);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            container.appendChild(renderer.domElement);
+
+            // Luci per dare profondità al nucleo cristallino
+            const ambient = new THREE.AmbientLight(0xdbeafe, 0.6);
+            scene.add(ambient);
+
+            const keyLight = new THREE.DirectionalLight(0xffffff, 1.1);
+            keyLight.position.set(3, 4, 5);
+            scene.add(keyLight);
+
+            const rimLight = new THREE.PointLight(themes[state.theme].primary, 1.5, 15);
+            rimLight.position.set(-3, -2, -2);
+            scene.add(rimLight);
+
+            headGroup = new THREE.Group();
+            scene.add(headGroup);
+
+            const t = themes[state.theme];
+
+            // 1. Nucleo interno luminoso
+            const innerGeo = new THREE.IcosahedronGeometry(0.62, 3);
+            innerCoreMat = new THREE.MeshBasicMaterial({
+                color: t.primary,
+                transparent: true,
+                opacity: 0.9
+            });
+            innerCore = new THREE.Mesh(innerGeo, innerCoreMat);
+            headGroup.add(innerCore);
+
+            // 2. Guscio cristallino semitrasparente
+            const coreGeo = new THREE.IcosahedronGeometry(0.95, 2);
+            coreMat = new THREE.MeshPhysicalMaterial({
+                color: 0x0f172a,
+                emissive: t.primary,
+                emissiveIntensity: 0.25,
+                roughness: 0.2,
+                metalness: 0.8,
+                transparent: true,
+                opacity: 0.65,
+                flatShading: true
+            });
+            coreMesh = new THREE.Mesh(coreGeo, coreMat);
+            headGroup.add(coreMesh);
+
+            // 3. Rete geodetica esterna
+            const wireGeo = new THREE.IcosahedronGeometry(1.12, 2);
+            wireMat = new THREE.MeshBasicMaterial({
+                color: t.primary,
+                wireframe: true,
+                transparent: true,
+                opacity: 0.35
+            });
+            wireMesh = new THREE.Mesh(wireGeo, wireMat);
+            headGroup.add(wireMesh);
+
+            // 4. Tre anelli giroscopici olografici
+            ringMat1 = new THREE.MeshBasicMaterial({
+                color: t.primary,
+                transparent: true,
+                opacity: 0.65,
+                side: THREE.DoubleSide
+            });
+            ring1 = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.018, 12, 100), ringMat1);
+            ring1.rotation.x = Math.PI / 2.6;
+            headGroup.add(ring1);
+
+            ringMat2 = new THREE.MeshBasicMaterial({
+                color: 0xe2e8f0,
+                transparent: true,
+                opacity: 0.35,
+                side: THREE.DoubleSide
+            });
+            ring2 = new THREE.Mesh(new THREE.TorusGeometry(1.78, 0.01, 12, 100), ringMat2);
+            ring2.rotation.y = Math.PI / 3.2;
+            ring2.rotation.x = Math.PI / 4;
+            headGroup.add(ring2);
+
+            ringMat3 = new THREE.MeshBasicMaterial({
+                color: t.primary,
+                transparent: true,
+                opacity: 0.3,
+                side: THREE.DoubleSide
+            });
+            ring3 = new THREE.Mesh(new THREE.TorusGeometry(2.05, 0.008, 12, 100), ringMat3);
+            ring3.rotation.y = -Math.PI / 4.5;
+            headGroup.add(ring3);
+
+            // 4b. Occhi espressivi luminosi frontali
+            eyeMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+            const eyeGeo = new THREE.SphereGeometry(0.11, 20, 20);
+
+            leftEye = new THREE.Mesh(eyeGeo, eyeMat);
+            leftEye.scale.set(1.0, 1.0, 0.55);
+            leftEye.position.set(-0.22, 0.14, 1.12);
+            headGroup.add(leftEye);
+
+            rightEye = new THREE.Mesh(eyeGeo, eyeMat);
+            rightEye.scale.set(1.0, 1.0, 0.55);
+            rightEye.position.set(0.22, 0.14, 1.12);
+            headGroup.add(rightEye);
+
+            // 4c. Sopracciglia mobili (due barrette luminose sopra gli occhi)
+            const browGeo = new THREE.BoxGeometry(0.22, 0.042, 0.04);
+            leftBrow = new THREE.Mesh(browGeo, eyeMat);
+            leftBrow.position.set(-0.22, 0.34, 1.12);
+            headGroup.add(leftBrow);
+
+            rightBrow = new THREE.Mesh(browGeo, eyeMat);
+            rightBrow.position.set(0.22, 0.34, 1.12);
+            headGroup.add(rightBrow);
+
+            // 5. Corona di particelle orbitali
+            const pCount = 160;
+            const pPos = new Float32Array(pCount * 3);
+            for (let i = 0; i < pCount; i++) {
+                const r = 2.2 + Math.random() * 1.4;
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.acos(2 * Math.random() - 1);
+                pPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+                pPos[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
+                pPos[i * 3 + 2] = r * Math.cos(phi);
+            }
+            const pGeo = new THREE.BufferGeometry();
+            pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+            particleMat = new THREE.PointsMaterial({
+                color: t.primary,
+                size: 0.04,
+                transparent: true,
+                opacity: 0.65
+            });
+            particles = new THREE.Points(pGeo, particleMat);
+            scene.add(particles);
+
+            window.addEventListener('resize', onResize);
+            setupPointerControls(renderer.domElement);
+        }
+
+        function onResize() {
+            const container = document.getElementById('canvas-container');
+            if (!renderer || !camera) return;
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        }
+
+        function setupPointerControls(el) {
+            el.addEventListener('pointerdown', (e) => {
+                state.isDragging = true;
+                state.lastPointerX = e.clientX;
+                state.lastPointerY = e.clientY;
+            });
+            window.addEventListener('pointerup', () => state.isDragging = false);
+            window.addEventListener('pointermove', (e) => {
+                const nx = (e.clientX / window.innerWidth) * 2 - 1;
+                const ny = (e.clientY / window.innerHeight) * 2 - 1;
+                if (state.isDragging) {
+                    const dx = e.clientX - state.lastPointerX;
+                    const dy = e.clientY - state.lastPointerY;
+                    state.targetRotY = Math.max(-0.55, Math.min(0.55, state.targetRotY + dx * 0.006));
+                    state.targetRotX = Math.max(-0.3, Math.min(0.3, state.targetRotX + dy * 0.006));
+                    state.lastPointerX = e.clientX;
+                    state.lastPointerY = e.clientY;
+                } else {
+                    state.targetRotY = nx * 0.22;
+                    state.targetRotX = ny * 0.12;
+                }
+            });
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const t = clock.getElapsedTime();
+
+            // Decadimento morbido del livello audio
+            state.audioLevel *= 0.9;
+            if (state.isDemoPlaying) {
+                state.audioLevel = Math.max(state.audioLevel, 0.25 + 0.55 * Math.abs(Math.sin(t * 7.5)) * Math.abs(Math.sin(t * 3.1)));
+            }
+
+            // Rotazione fluida del nucleo verso il cursore/tocco
+            headGroup.rotation.y += (state.targetRotY - headGroup.rotation.y) * 0.08;
+            headGroup.rotation.x += (state.targetRotX - headGroup.rotation.x) * 0.08;
+            headGroup.position.y = Math.sin(t * 1.4) * 0.06;
+
+            // Animazione nucleo e anelli in base all'audio
+            const pulse = 1 + state.audioLevel * 0.28 + Math.sin(t * 2.5) * 0.03;
+            innerCore.scale.setScalar(pulse);
+            coreMesh.scale.setScalar(1 + state.audioLevel * 0.14);
+            wireMesh.scale.setScalar(1 + state.audioLevel * 0.18);
+
+            const speedBoost = 1 + state.audioLevel * 4;
+            ring1.rotation.z += 0.006 * speedBoost;
+            ring2.rotation.z -= 0.004 * speedBoost;
+            ring3.rotation.x += 0.003 * speedBoost;
+            particles.rotation.y += 0.0015 * speedBoost;
+
+            // Battito delle palpebre automatico
+            blinkTimer += 0.016;
+            if (!isBlinking && blinkTimer > 3.2 + Math.random() * 2) {
+                isBlinking = true;
+                blinkProgress = 0;
+                blinkTimer = 0;
+            }
+            let eyeScaleY = 1.0;
+            if (isBlinking) {
+                blinkProgress += 0.14;
+                eyeScaleY = blinkProgress < 0.5 ? 1 - blinkProgress * 1.9 : (blinkProgress - 0.5) * 1.9 + 0.05;
+                if (blinkProgress >= 1) {
+                    isBlinking = false;
+                    eyeScaleY = 1.0;
+                }
+            }
+            if (leftEye && rightEye) {
+                leftEye.scale.y = Math.max(0.05, eyeScaleY);
+                rightEye.scale.y = Math.max(0.05, eyeScaleY);
+                const gazeX = state.targetRotY * 0.18;
+                const gazeY = -state.targetRotX * 0.18;
+                leftEye.position.x = -0.22 + gazeX;
+                rightEye.position.x = 0.22 + gazeX;
+                leftEye.position.y = 0.14 + gazeY;
+                rightEye.position.y = 0.14 + gazeY;
+            }
+            if (leftBrow && rightBrow) {
+                const lift = state.audioLevel * 0.09;
+                const tilt = state.audioLevel * 0.12;
+                leftBrow.position.y = 0.34 + lift - state.targetRotX * 0.12;
+                rightBrow.position.y = 0.34 + lift - state.targetRotX * 0.12;
+                leftBrow.rotation.z = tilt;
+                rightBrow.rotation.z = -tilt;
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        function applyTheme(themeKey) {
+            state.theme = themeKey;
+            const c = themes[themeKey].primary;
+            if (innerCoreMat) innerCoreMat.color.setHex(c);
+            if (coreMat) coreMat.emissive.setHex(c);
+            if (wireMat) wireMat.color.setHex(c);
+            if (ringMat1) ringMat1.color.setHex(c);
+            if (ringMat3) ringMat3.color.setHex(c);
+            if (particleMat) particleMat.color.setHex(c);
+        }
+
+        // Gestione UI Impostazioni & Demo
+        const settingsPanel = document.getElementById('settings-panel');
+        const apiKeyInput = document.getElementById('api-key-input');
+        const themeSelect = document.getElementById('theme-select');
+        const demoBtn = document.getElementById('demo-btn');
+
+        const savedKey = localStorage.getItem('gemini_api_key');
+        if (savedKey) apiKeyInput.value = savedKey;
+        apiKeyInput.addEventListener('input', () => {
+            localStorage.setItem('gemini_api_key', apiKeyInput.value.trim());
+        });
+
+        document.getElementById('toggle-settings-btn').addEventListener('click', () => {
+            settingsPanel.classList.toggle('hidden');
+        });
+        document.getElementById('close-settings-btn').addEventListener('click', () => {
+            settingsPanel.classList.add('hidden');
+        });
+
+        themeSelect.addEventListener('change', (e) => applyTheme(e.target.value));
+
+        demoBtn.addEventListener('click', () => {
+            state.isDemoPlaying = !state.isDemoPlaying;
+            demoBtn.textContent = state.isDemoPlaying ? 'Ferma Test' : 'Test Animazione';
+            setStatus(state.isDemoPlaying ? 'Test animazione attivo' : 'Pronto (3D attivo)',
+                state.isDemoPlaying ? 'bg-cyan-400 animate-pulse' : 'bg-emerald-400');
+        });
+
+        // Pulsante connessione Gemini Live (WebSocket + Audio bidirezionale)
+        function floatTo16BitPCM(float32Array) {
+            const buffer = new ArrayBuffer(float32Array.length * 2);
+            const view = new DataView(buffer);
+            for (let i = 0; i < float32Array.length; i++) {
+                let s = Math.max(-1, Math.min(1, float32Array[i]));
+                view.setInt16(i * 2, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+            }
+            return buffer;
+        }
+
+        function arrayBufferToBase64(buffer) {
+            const bytes = new Uint8Array(buffer);
+            let binary = '';
+            for (let i = 0; i < bytes.byteLength; i++) {
+                binary += String.fromCharCode(bytes[i]);
+            }
+            return btoa(binary);
+        }
+
+        function base64ToInt16Array(base64) {
+            const binary = atob(base64);
+            const bytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i++) {
+                bytes[i] = binary.charCodeAt(i);
+            }
+            return new Int16Array(bytes.buffer);
+        }
+
+        async function startMicrophone() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+            }
+            if (audioCtx.state === 'suspended') {
+                await audioCtx.resume();
+            }
+            micStream = await navigator.mediaDevices.getUserMedia({
+                audio: {
+                    channelCount: 1,
+                    echoCancellation: true,
+                    noiseSuppression: true,
+                    autoGainControl: true
+                }
+            });
+            micSource = audioCtx.createMediaStreamSource(micStream);
+            micProcessor = audioCtx.createScriptProcessor(4096, 1, 1);
+            micProcessor.onaudioprocess = (e) => {
+                if (!ws || ws.readyState !== WebSocket.OPEN) return;
+                const input = e.inputBuffer.getChannelData(0);
+                // Piccolo feedback visivo anche quando parli tu
+                let sum = 0;
+                for (let i = 0; i < input.length; i++) sum += input[i] * input[i];
+                const rms = Math.sqrt(sum / input.length);
+                if (rms > 0.02) state.audioLevel = Math.max(state.audioLevel, Math.min(1, rms * 4));
+
+                const pcmBuffer = floatTo16BitPCM(input);
+                const base64Audio = arrayBufferToBase64(pcmBuffer);
+                ws.send(JSON.stringify({
+                    realtimeInput: {
+                        mediaChunks: [{
+                            mimeType: 'audio/pcm;rate=16000',
+                            data: base64Audio
+                        }]
+                    }
+                }));
+            };
+            micSource.connect(micProcessor);
+            micProcessor.connect(audioCtx.destination);
+        }
+
+        function stopMicrophone() {
+            if (micProcessor) {
+                micProcessor.disconnect();
+                micProcessor = null;
+            }
+            if (micSource) {
+                micSource.disconnect();
+                micSource = null;
+            }
+            if (micStream) {
+                micStream.getTracks().forEach(t => t.stop());
+                micStream = null;
+            }
+            nextPlayTime = 0;
+        }
+
+        function playPcmChunk(base64Data) {
+            if (!audioCtx) return;
+            const int16 = base64ToInt16Array(base64Data);
+            const float32 = new Float32Array(int16.length);
+            let sum = 0;
+            for (let i = 0; i < int16.length; i++) {
+                const v = int16[i] / 32768.0;
+                float32[i] = v;
+                sum += v * v;
+            }
+            const rms = Math.sqrt(sum / float32.length);
+            state.audioLevel = Math.min(1, rms * 5.5);
+
+            const buffer = audioCtx.createBuffer(1, float32.length, 24000);
+            buffer.getChannelData(0).set(float32);
+            const source = audioCtx.createBufferSource();
+            source.buffer = buffer;
+            source.connect(audioCtx.destination);
+
+            const now = audioCtx.currentTime;
+            if (nextPlayTime < now) nextPlayTime = now;
+            source.start(nextPlayTime);
+            nextPlayTime += buffer.duration;
+        }
+
+        const connectBtn = document.getElementById('connect-btn');
+        connectBtn.addEventListener('click', () => {
+            if (state.isConnected) {
+                stopMicrophone();
+                if (ws) ws.close();
+                state.isConnected = false;
+                connectBtn.textContent = 'Avvia Gemini Live';
+                setStatus('Disconnesso', 'bg-emerald-400');
+                return;
+            }
+            const key = apiKeyInput.value.trim();
+            if (!key) {
+                document.getElementById('settings-panel').classList.remove('hidden');
+                showToast('Inserisci prima la tua chiave API Gemini nelle impostazioni.');
+                return;
+            }
+            setStatus('Connessione in corso...', 'bg-amber-400 animate-pulse');
+            try {
+                const url = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(key)}`;
+                ws = new WebSocket(url);
+                ws.onopen = async () => {
+                    state.isConnected = true;
+                    connectBtn.textContent = 'Ferma Sessione';
+                    setStatus('Connesso — attiva microfono...', 'bg-emerald-400 animate-pulse');
+                    const voiceName = document.getElementById('voice-select').value;
+                    ws.send(JSON.stringify({
+                        setup: {
+                            model: 'models/gemini-2.0-flash-exp',
+                            generationConfig: {
+                                responseModalities: ['AUDIO'],
+                                speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } }
+                            }
+                        }
+                    }));
+                    try {
+                        await startMicrophone();
+                        setStatus('In ascolto (Gemini Live attivo)', 'bg-emerald-400 animate-pulse');
+                        showToast('Connesso! Parla pure nel microfono.');
+                    } catch (micErr) {
+                        showToast('Microfono bloccato: ' + micErr.message);
+                        setStatus('Connesso (senza microfono)', 'bg-amber-400');
+                    }
+                };
+                ws.onmessage = async (event) => {
+                    try {
+                        const raw = event.data instanceof Blob ? await event.data.text() : event.data;
+                        const data = JSON.parse(raw);
+                        if (data.serverContent?.interrupted) {
+                            nextPlayTime = audioCtx ? audioCtx.currentTime : 0;
+                        }
+                        const parts = data.serverContent?.modelTurn?.parts || [];
+                        for (const p of parts) {
+                            if (p.inlineData && p.inlineData.mimeType?.startsWith('audio/')) {
+                                playPcmChunk(p.inlineData.data);
+                            }
+                        }
+                    } catch (parseErr) {
+                        // Ignora eventuali frame non JSON
+                    }
+                };
+                ws.onerror = () => {
+                    showToast('Errore di connessione WebSocket. Verifica la chiave API.');
+                    setStatus('Errore connessione', 'bg-rose-500');
+                };
+                ws.onclose = () => {
+                    stopMicrophone();
+                    state.isConnected = false;
+                    connectBtn.textContent = 'Avvia Gemini Live';
+                    setStatus('Pronto (3D attivo)', 'bg-emerald-400');
+                };
+            } catch (err) {
+                showToast('Impossibile avviare la connessione: ' + err.message);
+            }
+        });
+
+        window.onload = function () {
+            initScene();
+            animate();
+        };
+    </script>
+</body>
+</html>
+```
