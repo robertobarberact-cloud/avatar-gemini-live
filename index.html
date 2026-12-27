@@ -535,14 +535,13 @@
             }
             micStream = await navigator.mediaDevices.getUserMedia({
                 audio: {
-                    channelCount: 1,
-                    echoCancellation: true,
-                    noiseSuppression: true,
-                    autoGainControl: true
+                    channelCount: 1
                 }
             });
             micSource = audioCtx.createMediaStreamSource(micStream);
             micProcessor = audioCtx.createScriptProcessor(4096, 1, 1);
+            const silentGain = audioCtx.createGain();
+            silentGain.gain.value = 0;
             micProcessor.onaudioprocess = (e) => {
                 if (!ws || ws.readyState !== WebSocket.OPEN || !isSetupComplete) return;
                 const rawInput = e.inputBuffer.getChannelData(0);
@@ -571,7 +570,8 @@
                 }
             };
             micSource.connect(micProcessor);
-            micProcessor.connect(audioCtx.destination);
+            micProcessor.connect(silentGain);
+            silentGain.connect(audioCtx.destination);
         }
 
         function stopMicrophone() {
