@@ -3,12 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Avatar 3D per Gemini Live v9</title>
-    <!-- Tailwind CSS -->
+    <title>Avatar 3D per Gemini Live v11</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Three.js r128 -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <!-- Google Font: Inter -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
         html, body {
@@ -18,826 +15,670 @@
             height: 100%;
             overflow: hidden;
             font-family: 'Inter', sans-serif;
-            background: radial-gradient(circle at 50% 35%, #1e293b 0%, #0f172a 55%, #020617 100%);
-            color: #f8fafc;
+            background: radial-gradient(circle at 50% 40%, #0f172a 0%, #020617 100%);
             touch-action: none;
         }
         #canvas-container {
-            position: absolute;
+            position: fixed;
             inset: 0;
             width: 100%;
             height: 100%;
             z-index: 1;
         }
-        canvas {
-            display: block;
-            width: 100%;
-            height: 100%;
-        }
-        .glass-panel {
-            background: rgba(15, 23, 42, 0.72);
-            backdrop-filter: blur(14px);
-            -webkit-backdrop-filter: blur(14px);
-            border: 1px solid rgba(148, 163, 184, 0.2);
+        .glass {
+            background: rgba(15, 23, 42, 0.55);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
         }
     </style>
 </head>
-<body class="relative select-none">
-    <!-- Area 3D a schermo intero -->
+<body class="text-white select-none">
+    <!-- Canvas 3D Three.js -->
     <div id="canvas-container"></div>
 
-    <!-- Intestazione compatta in alto -->
-    <header class="absolute top-0 left-0 right-0 z-10 p-3 sm:p-4 flex items-center justify-between pointer-events-none">
-        <div class="glass-panel rounded-2xl px-3 py-2 sm:px-4 flex items-center gap-2.5 pointer-events-auto shadow-lg">
-            <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
+    <!-- Header superiore -->
+    <header class="fixed top-0 left-0 right-0 z-20 flex items-center justify-between p-4 sm:p-5 pointer-events-none">
+        <div class="glass rounded-2xl px-4 py-2.5 flex items-center gap-3 pointer-events-auto shadow-lg">
+            <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
             <div>
                 <h1 class="text-sm sm:text-base font-semibold leading-tight">Avatar Gemini Live</h1>
-                <p id="status-text" class="text-[11px] text-slate-300 leading-tight">Pronto (v9 attiva)</p>
+                <p id="status-text" class="text-[11px] text-slate-300 leading-tight">Pronto (v11 attiva)</p>
             </div>
         </div>
 
-        <button id="toggle-settings-btn" type="button"
-            class="glass-panel rounded-2xl px-3 py-2 sm:px-4 text-xs sm:text-sm font-medium text-slate-100 hover:bg-slate-800/80 active:scale-95 transition pointer-events-auto shadow-lg">
-            Impostazioni
+        <!-- Bottone Impostazioni (icona ingranaggio) -->
+        <button id="settings-btn" title="Impostazioni" class="glass pointer-events-auto w-11 h-11 rounded-full flex items-center justify-center text-slate-200 hover:text-white hover:bg-white/10 active:scale-95 transition shadow-lg">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
         </button>
     </header>
 
-    <!-- Pannello impostazioni (chiave API, tema occhi, voce) -->
-    <div id="settings-panel" class="hidden absolute top-16 right-3 sm:right-4 z-20 w-[calc(100%-1.5rem)] max-w-sm glass-panel rounded-2xl p-4 shadow-2xl space-y-3">
-        <div class="flex items-center justify-between">
-            <h2 class="text-sm font-semibold">Configurazione Gemini Live</h2>
-            <button id="close-settings-btn" type="button" class="text-slate-400 hover:text-white text-sm px-2 py-1">Chiudi</button>
-        </div>
-
-        <div>
-            <label for="api-key-input" class="block text-xs text-slate-300 mb-1">Chiave API Gemini (salvata solo nel browser)</label>
-            <input id="api-key-input" type="password" placeholder="AIza..."
-                class="w-full rounded-xl bg-slate-900/90 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-cyan-500">
-        </div>
-
-        <div class="grid grid-cols-2 gap-2">
-            <div>
-                <label for="voice-select" class="block text-xs text-slate-300 mb-1">Voce</label>
-                <select id="voice-select" class="w-full rounded-xl bg-slate-900/90 border border-slate-700 px-2.5 py-2 text-xs text-white focus:outline-none focus:ring-2 focus:ring-cyan-500">
-                    <option value="Puck">Puck (Maschile/Dinamica)</option>
-                    <option value="Charon">Charon (Maschile/Calma)</option>
-                    <option value="Orus">Orus (Maschile/Decisa)</option>
-                    <option value="Kore">Kore (Femminile/Chiara)</option>
-                    <option value="Aoede">Aoede (Femminile/Dolce)</option>
-                </select>
-            </div>
-            <div>
-                <label for="theme-select" class="block text-xs text-slate-300 mb-1">Colore Iride / Luce</label>
-                <select id="theme-select" class="w-full rounded-xl bg-slate-900/90 border border-slate-700 px-2.5 py-2 text-xs text-white focus:outline-none focus:ring-2 focus:ring-cyan-500">
-                    <option value="cyan">Azzurro / Ciano</option>
-                    <option value="emerald">Verde Smeraldo</option>
-                    <option value="amber">Ambra / Nocciola</option>
-                    <option value="violet">Viola</option>
-                </select>
-            </div>
-        </div>
-
-        <p class="text-[11px] text-slate-400 leading-relaxed">
-            Su iPhone e Android, per usare il microfono in tempo reale pubblica questo singolo file HTML su HTTPS (es. GitHub Pages o Cloudflare Pages).
-        </p>
-    </div>
-
-    <!-- Messaggio toast / avviso non bloccante -->
-    <div id="toast" class="hidden absolute top-20 left-1/2 -translate-x-1/2 z-30 glass-panel rounded-xl px-4 py-2 text-xs sm:text-sm text-amber-200 border border-amber-400/30 shadow-xl max-w-[90%] text-center"></div>
-
-    <!-- Pannello log diagnostico -->
-    <div id="debug-log" class="absolute bottom-24 left-3 right-3 sm:left-auto sm:right-4 sm:w-80 z-20 glass-panel rounded-xl p-2.5 text-[10px] font-mono text-emerald-300/90 max-h-28 overflow-y-auto pointer-events-auto border border-emerald-500/20">
-        <div>[Pronto] v9 Interruzioni Safe + Diagnostica — in attesa...</div>
-    </div>
-
-    <!-- Barra controlli inferiore -->
-    <footer class="absolute bottom-4 left-0 right-0 z-10 px-4 flex justify-center pointer-events-none">
-        <div class="glass-panel rounded-3xl p-2 flex items-center gap-2 sm:gap-3 pointer-events-auto shadow-2xl">
-            <button id="demo-btn" type="button"
-                class="rounded-2xl px-4 py-3 text-xs sm:text-sm font-medium bg-slate-800/90 hover:bg-slate-700 text-slate-100 active:scale-95 transition">
-                Test Animazione
+    <!-- Barra controlli inferiore: Start (Play), Pausa, Stop -->
+    <footer class="fixed bottom-6 left-0 right-0 z-20 flex justify-center px-4 pointer-events-none">
+        <div class="glass pointer-events-auto rounded-full px-4 py-2.5 flex items-center gap-3 shadow-2xl">
+            <!-- Play / Start -->
+            <button id="play-btn" title="Avvia / Riprendi" class="w-12 h-12 rounded-full bg-cyan-500 hover:bg-cyan-400 active:scale-95 text-slate-950 flex items-center justify-center shadow-lg transition">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 translate-x-0.5" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M8 5v14l11-7z"/>
+                </svg>
             </button>
-            <button id="connect-btn" type="button"
-                class="rounded-2xl px-5 py-3 text-xs sm:text-sm font-semibold bg-cyan-500 hover:bg-cyan-400 text-slate-950 active:scale-95 transition shadow-[0_0_20px_rgba(6,182,212,0.4)]">
-                Avvia Gemini Live
+
+            <!-- Pausa -->
+            <button id="pause-btn" title="Pausa" disabled class="w-12 h-12 rounded-full bg-slate-800/90 hover:bg-slate-700 disabled:opacity-40 active:scale-95 text-white flex items-center justify-center border border-white/10 shadow-lg transition">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
+                </svg>
+            </button>
+
+            <!-- Stop -->
+            <button id="stop-btn" title="Ferma sessione" disabled class="w-12 h-12 rounded-full bg-rose-600/90 hover:bg-rose-500 disabled:opacity-40 active:scale-95 text-white flex items-center justify-center shadow-lg transition">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M6 6h12v12H6z"/>
+                </svg>
             </button>
         </div>
     </footer>
 
+    <!-- Modale Impostazioni -->
+    <div id="settings-modal" class="fixed inset-0 z-30 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+        <div class="glass w-full max-w-md rounded-3xl p-6 shadow-2xl border border-white/15">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-lg font-semibold">Impostazioni Gemini Live</h2>
+                <button id="close-settings-btn" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+            </div>
+
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs text-slate-300 mb-1.5">API Key Gemini</label>
+                    <input id="api-key-input" type="password" placeholder="AIza..." class="w-full rounded-xl bg-slate-900/80 border border-white/15 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400">
+                </div>
+
+                <div>
+                    <label class="block text-xs text-slate-300 mb-1.5">Voce</label>
+                    <select id="voice-select" class="w-full rounded-xl bg-slate-900/80 border border-white/15 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400">
+                        <option value="Aoede">Aoede</option>
+                        <option value="Puck">Puck</option>
+                        <option value="Charon">Charon</option>
+                        <option value="Kore">Kore</option>
+                        <option value="Fenrir">Fenrir</option>
+                    </select>
+                </div>
+
+                <button id="save-settings-btn" class="w-full py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-sm transition">
+                    Salva
+                </button>
+            </div>
+        </div>
+    </div>
+
     <script>
+        // --- Elementi UI ---
+        const statusText = document.getElementById('status-text');
+        const statusDot = document.getElementById('status-dot');
+        const playBtn = document.getElementById('play-btn');
+        const pauseBtn = document.getElementById('pause-btn');
+        const stopBtn = document.getElementById('stop-btn');
+        const settingsBtn = document.getElementById('settings-btn');
+        const settingsModal = document.getElementById('settings-modal');
+        const closeSettingsBtn = document.getElementById('close-settings-btn');
+        const saveSettingsBtn = document.getElementById('save-settings-btn');
+        const apiKeyInput = document.getElementById('api-key-input');
+        const voiceSelect = document.getElementById('voice-select');
+
+        // Carica impostazioni salvate
+        apiKeyInput.value = localStorage.getItem('gemini_api_key') || '';
+        voiceSelect.value = localStorage.getItem('gemini_voice') || 'Aoede';
+
+        function addLog(msg) {
+            console.log(`[${new Date().toLocaleTimeString()}] ${msg}`);
+        }
+
+        function setStatus(text, colorClass = 'bg-emerald-400') {
+            statusText.textContent = text;
+            statusDot.className = `w-2.5 h-2.5 rounded-full ${colorClass} animate-pulse`;
+        }
+
         // Stato applicazione
         const state = {
-            theme: 'cyan',
             audioLevel: 0,
-            isDemoPlaying: false,
             isConnected: false,
+            isPaused: false,
             targetRotX: 0,
             targetRotY: 0,
             isDragging: false,
             lastPointerX: 0,
-            lastPointerY: 0
+            lastPointerY: 0,
+            gyroEnabled: false,
+            baseBeta: null
         };
 
-        const themes = {
-            cyan: { primary: 0x38bdf8, hex: '#38bdf8' },
-            emerald: { primary: 0x34d399, hex: '#34d399' },
-            amber: { primary: 0xfbbf24, hex: '#fbbf24' },
-            violet: { primary: 0xa78bfa, hex: '#a78bfa' }
-        };
+        // --- Scena 3D Three.js ---
+        let scene, camera, renderer, avatarGroup, coreSphere, outerWire, ring1, ring2, leftEye, rightEye, leftBrow, rightBrow;
+        let particles;
 
-        // Riferimenti Three.js globali
-        let scene, camera, renderer, headGroup;
-        let coreMesh, innerCore, wireMesh, ring1, ring2, ring3, particles;
-        let coreMat, innerCoreMat, wireMat, ringMat1, ringMat2, ringMat3, particleMat;
-        let leftEye, rightEye, eyeMat;
-        let leftBrow, rightBrow;
-        let blinkTimer = 0, isBlinking = false, blinkProgress = 0;
-        let clock;
-        let ws = null;
-        let isSetupComplete = false;
-        let audioCtx = null;
-        let micStream = null;
-        let micProcessor = null;
-        let micSource = null;
-        let silentGain = null;
-        let nextPlayTime = 0;
-        let activeAudioSources = [];
-
-        // UI helper per messaggi (mai alert())
-        let toastTimer = null;
-        function showToast(msg, duration = 3500) {
-            const el = document.getElementById('toast');
-            el.textContent = msg;
-            el.classList.remove('hidden');
-            clearTimeout(toastTimer);
-            toastTimer = setTimeout(() => el.classList.add('hidden'), duration);
-        }
-
-        function setStatus(text, dotClass = 'bg-emerald-400') {
-            const statusText = document.getElementById('status-text');
-            const statusDot = document.getElementById('status-dot');
-            if (statusText) statusText.textContent = text;
-            if (statusDot) statusDot.className = `w-2.5 h-2.5 rounded-full ${dotClass}`;
-        }
-
-        let sentChunks = 0;
-        let receivedChunks = 0;
-        function addLog(msg) {
-            const box = document.getElementById('debug-log');
-            if (!box) return;
-            box.classList.remove('hidden');
-            const line = document.createElement('div');
-            const time = new Date().toLocaleTimeString('it-IT', { hour12: false });
-            line.textContent = `[${time}] ${msg}`;
-            box.appendChild(line);
-            while (box.children.length > 20) box.removeChild(box.firstChild);
-            box.scrollTop = box.scrollHeight;
-        }
-
-        function initScene() {
+        function initThree() {
             const container = document.getElementById('canvas-container');
             scene = new THREE.Scene();
-            clock = new THREE.Clock();
 
-            camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 100);
-            camera.position.set(0, 0, 5.2);
+            camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 100);
+            camera.position.z = 5.2;
 
             renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
             container.appendChild(renderer.domElement);
 
-            const ambient = new THREE.AmbientLight(0xdbeafe, 0.6);
-            scene.add(ambient);
+            avatarGroup = new THREE.Group();
+            scene.add(avatarGroup);
 
-            const keyLight = new THREE.DirectionalLight(0xffffff, 1.1);
-            keyLight.position.set(3, 4, 5);
-            scene.add(keyLight);
-
-            const rimLight = new THREE.PointLight(themes[state.theme].primary, 1.5, 15);
-            rimLight.position.set(-3, -2, -2);
-            scene.add(rimLight);
-
-            headGroup = new THREE.Group();
-            scene.add(headGroup);
-
-            const t = themes[state.theme];
-
-            const innerGeo = new THREE.IcosahedronGeometry(0.62, 3);
-            innerCoreMat = new THREE.MeshBasicMaterial({
-                color: t.primary,
+            // Sfera centrale
+            const coreGeo = new THREE.SphereGeometry(1.0, 32, 32);
+            const coreMat = new THREE.MeshBasicMaterial({
+                color: 0x0ea5e9,
                 transparent: true,
-                opacity: 0.9
+                opacity: 0.42
             });
-            innerCore = new THREE.Mesh(innerGeo, innerCoreMat);
-            headGroup.add(innerCore);
+            coreSphere = new THREE.Mesh(coreGeo, coreMat);
+            avatarGroup.add(coreSphere);
 
-            const coreGeo = new THREE.IcosahedronGeometry(0.95, 2);
-            coreMat = new THREE.MeshPhysicalMaterial({
-                color: 0x0f172a,
-                emissive: t.primary,
-                emissiveIntensity: 0.25,
-                roughness: 0.2,
-                metalness: 0.8,
-                transparent: true,
-                opacity: 0.65,
-                flatShading: true
-            });
-            coreMesh = new THREE.Mesh(coreGeo, coreMat);
-            headGroup.add(coreMesh);
-
-            const wireGeo = new THREE.IcosahedronGeometry(1.12, 2);
-            wireMat = new THREE.MeshBasicMaterial({
-                color: t.primary,
+            // Reticolo esterno
+            const wireGeo = new THREE.IcosahedronGeometry(1.45, 1);
+            const wireMat = new THREE.MeshBasicMaterial({
+                color: 0x38bdf8,
                 wireframe: true,
                 transparent: true,
-                opacity: 0.35
+                opacity: 0.55
             });
-            wireMesh = new THREE.Mesh(wireGeo, wireMat);
-            headGroup.add(wireMesh);
+            outerWire = new THREE.Mesh(wireGeo, wireMat);
+            avatarGroup.add(outerWire);
 
-            ringMat1 = new THREE.MeshBasicMaterial({
-                color: t.primary,
-                transparent: true,
-                opacity: 0.65,
-                side: THREE.DoubleSide
-            });
-            ring1 = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.018, 12, 100), ringMat1);
-            ring1.rotation.x = Math.PI / 2.6;
-            headGroup.add(ring1);
+            // Anelli orbitali
+            const ringGeo1 = new THREE.TorusGeometry(1.9, 0.02, 16, 100);
+            const ringMat1 = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.65 });
+            ring1 = new THREE.Mesh(ringGeo1, ringMat1);
+            ring1.rotation.x = Math.PI / 2.3;
+            avatarGroup.add(ring1);
 
-            ringMat2 = new THREE.MeshBasicMaterial({
-                color: 0xe2e8f0,
-                transparent: true,
-                opacity: 0.35,
-                side: THREE.DoubleSide
-            });
-            ring2 = new THREE.Mesh(new THREE.TorusGeometry(1.78, 0.01, 12, 100), ringMat2);
-            ring2.rotation.y = Math.PI / 3.2;
-            ring2.rotation.x = Math.PI / 4;
-            headGroup.add(ring2);
+            const ringGeo2 = new THREE.TorusGeometry(2.25, 0.015, 16, 100);
+            const ringMat2 = new THREE.MeshBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.45 });
+            ring2 = new THREE.Mesh(ringGeo2, ringMat2);
+            ring2.rotation.y = Math.PI / 3;
+            avatarGroup.add(ring2);
 
-            ringMat3 = new THREE.MeshBasicMaterial({
-                color: t.primary,
-                transparent: true,
-                opacity: 0.3,
-                side: THREE.DoubleSide
-            });
-            ring3 = new THREE.Mesh(new THREE.TorusGeometry(2.05, 0.008, 12, 100), ringMat3);
-            ring3.rotation.y = -Math.PI / 4.5;
-            headGroup.add(ring3);
-
-            eyeMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-            const eyeGeo = new THREE.SphereGeometry(0.11, 20, 20);
-
+            // Occhi e sopracciglia
+            const eyeGeo = new THREE.SphereGeometry(0.18, 24, 24);
+            const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
             leftEye = new THREE.Mesh(eyeGeo, eyeMat);
-            leftEye.scale.set(1.0, 1.0, 0.55);
-            leftEye.position.set(-0.22, 0.14, 1.12);
-            headGroup.add(leftEye);
-
+            leftEye.position.set(-0.36, -0.05, 0.92);
             rightEye = new THREE.Mesh(eyeGeo, eyeMat);
-            rightEye.scale.set(1.0, 1.0, 0.55);
-            rightEye.position.set(0.22, 0.14, 1.12);
-            headGroup.add(rightEye);
+            rightEye.position.set(0.36, -0.05, 0.92);
+            avatarGroup.add(leftEye, rightEye);
 
-            const browGeo = new THREE.BoxGeometry(0.22, 0.042, 0.04);
-            leftBrow = new THREE.Mesh(browGeo, eyeMat);
-            leftBrow.position.set(-0.22, 0.34, 1.12);
-            headGroup.add(leftBrow);
+            const browGeo = new THREE.BoxGeometry(0.38, 0.07, 0.08);
+            const browMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+            leftBrow = new THREE.Mesh(browGeo, browMat);
+            leftBrow.position.set(-0.36, 0.24, 0.92);
+            rightBrow = new THREE.Mesh(browGeo, browMat);
+            rightBrow.position.set(0.36, 0.24, 0.92);
+            avatarGroup.add(leftBrow, rightBrow);
 
-            rightBrow = new THREE.Mesh(browGeo, eyeMat);
-            rightBrow.position.set(0.22, 0.34, 1.12);
-            headGroup.add(rightBrow);
-
-            const pCount = 160;
-            const pPos = new Float32Array(pCount * 3);
-            for (let i = 0; i < pCount; i++) {
-                const r = 2.2 + Math.random() * 1.4;
-                const theta = Math.random() * Math.PI * 2;
-                const phi = Math.acos(2 * Math.random() - 1);
-                pPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
-                pPos[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
-                pPos[i * 3 + 2] = r * Math.cos(phi);
+            // Particelle di sfondo
+            const partCount = 90;
+            const partPos = new Float32Array(partCount * 3);
+            for (let i = 0; i < partCount * 3; i++) {
+                partPos[i] = (Math.random() - 0.5) * 14;
             }
-            const pGeo = new THREE.BufferGeometry();
-            pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
-            particleMat = new THREE.PointsMaterial({
-                color: t.primary,
-                size: 0.04,
-                transparent: true,
-                opacity: 0.65
-            });
-            particles = new THREE.Points(pGeo, particleMat);
+            const partGeo = new THREE.BufferGeometry();
+            partGeo.setAttribute('position', new THREE.BufferAttribute(partPos, 3));
+            const partMat = new THREE.PointsMaterial({ color: 0x38bdf8, size: 0.06, transparent: true, opacity: 0.6 });
+            particles = new THREE.Points(partGeo, partMat);
             scene.add(particles);
 
             window.addEventListener('resize', onResize);
             setupPointerControls(renderer.domElement);
+            setupGyroscope();
+        }
+
+        // Gestione accelerometro / giroscopio: muove occhi/testa in senso contrario alla rotazione del telefono
+        function handleOrientation(event) {
+            if (state.isDragging) return;
+            if (event.gamma === null || event.beta === null) return;
+
+            if (state.baseBeta === null) state.baseBeta = event.beta;
+
+            const deltaGamma = event.gamma; // inclinazione sinistra/destra
+            const deltaBeta = event.beta - state.baseBeta; // inclinazione avanti/indietro
+
+            const maxAngle = 0.45;
+            state.targetRotY = Math.max(-maxAngle, Math.min(maxAngle, -deltaGamma * 0.012));
+            state.targetRotX = Math.max(-0.28, Math.min(0.28, -deltaBeta * 0.008));
+        }
+
+        function setupGyroscope() {
+            if (!window.DeviceOrientationEvent) return;
+            if (typeof DeviceOrientationEvent.requestPermission !== 'function') {
+                window.addEventListener('deviceorientation', handleOrientation);
+                state.gyroEnabled = true;
+            }
+        }
+
+        async function requestGyroPermissionIfNeeded() {
+            if (state.gyroEnabled || !window.DeviceOrientationEvent) return;
+            if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+                try {
+                    const res = await DeviceOrientationEvent.requestPermission();
+                    if (res === 'granted') {
+                        window.addEventListener('deviceorientation', handleOrientation);
+                        state.gyroEnabled = true;
+                        addLog('Giroscopio iOS attivato');
+                    }
+                } catch (e) {
+                    addLog('Permesso giroscopio negato o non disponibile');
+                }
+            }
+        }
+
+        function setupPointerControls(dom) {
+            const onDown = (x, y) => {
+                state.isDragging = true;
+                state.lastPointerX = x;
+                state.lastPointerY = y;
+            };
+            const onMove = (x, y) => {
+                if (!state.isDragging) return;
+                const dx = x - state.lastPointerX;
+                const dy = y - state.lastPointerY;
+                state.targetRotY += dx * 0.006;
+                state.targetRotX += dy * 0.006;
+                state.lastPointerX = x;
+                state.lastPointerY = y;
+            };
+            const onUp = () => { state.isDragging = false; };
+
+            dom.addEventListener('mousedown', (e) => onDown(e.clientX, e.clientY));
+            window.addEventListener('mousemove', (e) => onMove(e.clientX, e.clientY));
+            window.addEventListener('mouseup', onUp);
+
+            dom.addEventListener('touchstart', (e) => {
+                if (e.touches.length === 1) onDown(e.touches[0].clientX, e.touches[0].clientY);
+            }, { passive: true });
+            window.addEventListener('touchmove', (e) => {
+                if (e.touches.length === 1) onMove(e.touches[0].clientX, e.touches[0].clientY);
+            }, { passive: true });
+            window.addEventListener('touchend', onUp);
         }
 
         function onResize() {
-            const container = document.getElementById('canvas-container');
-            if (!renderer || !camera) return;
-            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.aspect = window.innerWidth / window.innerHeight;
             camera.updateProjectionMatrix();
-            renderer.setSize(container.clientWidth, container.clientHeight);
-        }
-
-        function setupPointerControls(el) {
-            el.addEventListener('pointerdown', (e) => {
-                state.isDragging = true;
-                state.lastPointerX = e.clientX;
-                state.lastPointerY = e.clientY;
-            });
-            window.addEventListener('pointerup', () => state.isDragging = false);
-            window.addEventListener('pointermove', (e) => {
-                const nx = (e.clientX / window.innerWidth) * 2 - 1;
-                const ny = (e.clientY / window.innerHeight) * 2 - 1;
-                if (state.isDragging) {
-                    const dx = e.clientX - state.lastPointerX;
-                    const dy = e.clientY - state.lastPointerY;
-                    state.targetRotY = Math.max(-0.55, Math.min(0.55, state.targetRotY + dx * 0.006));
-                    state.targetRotX = Math.max(-0.3, Math.min(0.3, state.targetRotX + dy * 0.006));
-                    state.lastPointerX = e.clientX;
-                    state.lastPointerY = e.clientY;
-                } else {
-                    state.targetRotY = nx * 0.22;
-                    state.targetRotX = ny * 0.12;
-                }
-            });
+            renderer.setSize(window.innerWidth, window.innerHeight);
         }
 
         function animate() {
             requestAnimationFrame(animate);
-            const t = clock.getElapsedTime();
+            const t = performance.now() * 0.001;
 
-            state.audioLevel *= 0.9;
-            if (state.isDemoPlaying) {
-                state.audioLevel = Math.max(state.audioLevel, 0.25 + 0.55 * Math.abs(Math.sin(t * 7.5)) * Math.abs(Math.sin(t * 3.1)));
-            }
+            // Rotazione fluida verso il target (giroscopio o drag)
+            avatarGroup.rotation.y += (state.targetRotY - avatarGroup.rotation.y) * 0.1;
+            avatarGroup.rotation.x += (state.targetRotX - avatarGroup.rotation.x) * 0.1;
 
-            headGroup.rotation.y += (state.targetRotY - headGroup.rotation.y) * 0.08;
-            headGroup.rotation.x += (state.targetRotX - headGroup.rotation.x) * 0.08;
-            headGroup.position.y = Math.sin(t * 1.4) * 0.06;
+            // Respiro e reazione alla voce
+            const scale = 1 + state.audioLevel * 0.35 + Math.sin(t * 2) * 0.025;
+            coreSphere.scale.set(scale, scale, scale);
+            outerWire.rotation.y += 0.003 + state.audioLevel * 0.03;
+            outerWire.rotation.x += 0.002;
+            ring1.rotation.z += 0.005;
+            ring2.rotation.x += 0.004;
+            particles.rotation.y -= 0.0008;
 
-            const pulse = 1 + state.audioLevel * 0.28 + Math.sin(t * 2.5) * 0.03;
-            innerCore.scale.setScalar(pulse);
-            coreMesh.scale.setScalar(1 + state.audioLevel * 0.14);
-            wireMesh.scale.setScalar(1 + state.audioLevel * 0.18);
+            // Movimento sopracciglia quando parla
+            const browY = 0.24 + state.audioLevel * 0.12;
+            leftBrow.position.y += (browY - leftBrow.position.y) * 0.2;
+            rightBrow.position.y += (browY - rightBrow.position.y) * 0.2;
 
-            const speedBoost = 1 + state.audioLevel * 4;
-            ring1.rotation.z += 0.006 * speedBoost;
-            ring2.rotation.z -= 0.004 * speedBoost;
-            ring3.rotation.x += 0.003 * speedBoost;
-            particles.rotation.y += 0.0015 * speedBoost;
-
-            blinkTimer += 0.016;
-            if (!isBlinking && blinkTimer > 3.2 + Math.random() * 2) {
-                isBlinking = true;
-                blinkProgress = 0;
-                blinkTimer = 0;
-            }
-            let eyeScaleY = 1.0;
-            if (isBlinking) {
-                blinkProgress += 0.14;
-                eyeScaleY = blinkProgress < 0.5 ? 1 - blinkProgress * 1.9 : (blinkProgress - 0.5) * 1.9 + 0.05;
-                if (blinkProgress >= 1) {
-                    isBlinking = false;
-                    eyeScaleY = 1.0;
-                }
-            }
-            if (leftEye && rightEye) {
-                leftEye.scale.y = Math.max(0.05, eyeScaleY);
-                rightEye.scale.y = Math.max(0.05, eyeScaleY);
-                const gazeX = state.targetRotY * 0.18;
-                const gazeY = -state.targetRotX * 0.18;
-                leftEye.position.x = -0.22 + gazeX;
-                rightEye.position.x = 0.22 + gazeX;
-                leftEye.position.y = 0.14 + gazeY;
-                rightEye.position.y = 0.14 + gazeY;
-            }
-            if (leftBrow && rightBrow) {
-                const lift = state.audioLevel * 0.09;
-                const tilt = state.audioLevel * 0.12;
-                leftBrow.position.y = 0.34 + lift - state.targetRotX * 0.12;
-                rightBrow.position.y = 0.34 + lift - state.targetRotX * 0.12;
-                leftBrow.rotation.z = tilt;
-                rightBrow.rotation.z = -tilt;
-            }
+            // Decadimento morbido del livello audio
+            state.audioLevel *= 0.92;
 
             renderer.render(scene, camera);
         }
 
-        function applyTheme(themeKey) {
-            state.theme = themeKey;
-            const c = themes[themeKey].primary;
-            if (innerCoreMat) innerCoreMat.color.setHex(c);
-            if (coreMat) coreMat.emissive.setHex(c);
-            if (wireMat) wireMat.color.setHex(c);
-            if (ringMat1) ringMat1.color.setHex(c);
-            if (ringMat3) ringMat3.color.setHex(c);
-            if (particleMat) particleMat.color.setHex(c);
-        }
+        // --- Audio & Gemini Live WebSocket ---
+        let ws = null;
+        let audioCtx = null;
+        let micStream = null;
+        let micSource = null;
+        let micProcessor = null;
+        let silentGain = null;
+        let nextPlayTime = 0;
+        let activeAudioSources = [];
+        let sentChunks = 0;
+        let receivedChunks = 0;
 
-        const settingsPanel = document.getElementById('settings-panel');
-        const apiKeyInput = document.getElementById('api-key-input');
-        const themeSelect = document.getElementById('theme-select');
-        const demoBtn = document.getElementById('demo-btn');
-        const connectBtn = document.getElementById('connect-btn');
-
-        const savedKey = localStorage.getItem('gemini_api_key');
-        if (savedKey) apiKeyInput.value = savedKey;
-        apiKeyInput.addEventListener('input', () => {
-            localStorage.setItem('gemini_api_key', apiKeyInput.value.trim());
-        });
-
-        document.getElementById('toggle-settings-btn').addEventListener('click', () => {
-            settingsPanel.classList.toggle('hidden');
-        });
-        document.getElementById('close-settings-btn').addEventListener('click', () => {
-            settingsPanel.classList.add('hidden');
-        });
-
-        themeSelect.addEventListener('change', (e) => applyTheme(e.target.value));
-
-        demoBtn.addEventListener('click', () => {
-            state.isDemoPlaying = !state.isDemoPlaying;
-            demoBtn.textContent = state.isDemoPlaying ? 'Ferma Test' : 'Test Animazione';
-            setStatus(state.isDemoPlaying ? 'Test animazione attivo' : 'Pronto (v9 attiva)',
-                state.isDemoPlaying ? 'bg-cyan-400 animate-pulse' : 'bg-emerald-400');
-        });
-
-        // Ferma immediatamente tutti i chunk audio in riproduzione o in coda
         function stopAllAudioPlayback() {
-            const sources = activeAudioSources.slice();
+            for (const src of activeAudioSources) {
+                try { src.stop(); } catch (e) {}
+            }
             activeAudioSources = [];
-            for (let i = 0; i < sources.length; i++) {
-                const src = sources[i];
-                try {
-                    src.onended = null;
-                    src.stop(0);
-                } catch (e) {}
-            }
-            if (audioCtx && audioCtx.state !== 'closed') {
-                nextPlayTime = audioCtx.currentTime;
-            } else {
-                nextPlayTime = 0;
-            }
+            nextPlayTime = audioCtx ? audioCtx.currentTime : 0;
             state.audioLevel = 0;
         }
 
-        // Clean-up completo di sessione, microfono e AudioContext
-        function cleanupSession(closeAudioCtx = false) {
-            isSetupComplete = false;
-            state.isConnected = false;
+        function cleanupSession(silent = false) {
             stopAllAudioPlayback();
-
+            if (ws) {
+                try { ws.close(); } catch (e) {}
+                ws = null;
+            }
             if (micProcessor) {
                 try { micProcessor.disconnect(); } catch (e) {}
                 micProcessor = null;
-            }
-            if (silentGain) {
-                try { silentGain.disconnect(); } catch (e) {}
-                silentGain = null;
             }
             if (micSource) {
                 try { micSource.disconnect(); } catch (e) {}
                 micSource = null;
             }
+            if (silentGain) {
+                try { silentGain.disconnect(); } catch (e) {}
+                silentGain = null;
+            }
             if (micStream) {
-                try { micStream.getTracks().forEach(t => t.stop()); } catch (e) {}
+                micStream.getTracks().forEach(t => t.stop());
                 micStream = null;
             }
-            if (ws) {
-                try {
-                    ws.onopen = null;
-                    ws.onmessage = null;
-                    ws.onerror = null;
-                    ws.onclose = null;
-                    ws.close();
-                } catch (e) {}
-                ws = null;
-            }
-            if (closeAudioCtx && audioCtx) {
+            if (audioCtx) {
                 try { audioCtx.close(); } catch (e) {}
                 audioCtx = null;
             }
-            connectBtn.textContent = 'Avvia Gemini Live';
+            state.isConnected = false;
+            state.isPaused = false;
+            playBtn.disabled = false;
+            pauseBtn.disabled = true;
+            stopBtn.disabled = true;
+            if (!silent) {
+                setStatus('Sessione terminata (v11)', 'bg-slate-400');
+                addLog('Sessione chiusa e risorse pulite.');
+            }
         }
 
-        // Pulizia automatica se l'utente chiude il browser o mette l'app in background
-        window.addEventListener('pagehide', () => cleanupSession(true));
-        document.addEventListener('visibilitychange', () => {
-            if (document.hidden && state.isConnected) {
-                cleanupSession(true);
-                setStatus('In pausa (riavvia sessione)', 'bg-amber-400');
-                addLog('App in background: clean-up eseguito.');
+        function floatTo16BitPCM(input) {
+            const output = new Int16Array(input.length);
+            for (let i = 0; i < input.length; i++) {
+                const s = Math.max(-1, Math.min(1, input[i]));
+                output[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
             }
-        });
-
-        // Funzioni audio PCM & Base64
-        function floatTo16BitPCM(float32Array) {
-            const buffer = new ArrayBuffer(float32Array.length * 2);
-            const view = new DataView(buffer);
-            for (let i = 0; i < float32Array.length; i++) {
-                let s = Math.max(-1, Math.min(1, float32Array[i]));
-                view.setInt16(i * 2, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
-            }
-            return buffer;
+            return output;
         }
 
         function arrayBufferToBase64(buffer) {
-            const bytes = new Uint8Array(buffer);
             let binary = '';
+            const bytes = new Uint8Array(buffer);
             for (let i = 0; i < bytes.byteLength; i++) {
                 binary += String.fromCharCode(bytes[i]);
             }
             return btoa(binary);
         }
 
-        function base64ToInt16Array(base64) {
-            const binary = atob(base64);
-            const bytes = new Uint8Array(binary.length);
-            for (let i = 0; i < binary.length; i++) {
-                bytes[i] = binary.charCodeAt(i);
-            }
-            return new Int16Array(bytes.buffer);
-        }
-
-        function downsampleBuffer(buffer, inputRate, outputRate) {
-            if (inputRate === outputRate) return buffer;
-            const ratio = inputRate / outputRate;
-            const newLength = Math.round(buffer.length / ratio);
-            const result = new Float32Array(newLength);
-            let offsetResult = 0;
-            let offsetBuffer = 0;
-            while (offsetResult < result.length) {
-                const nextOffsetBuffer = Math.round((offsetResult + 1) * ratio);
-                let accum = 0, count = 0;
-                for (let i = offsetBuffer; i < nextOffsetBuffer && i < buffer.length; i++) {
-                    accum += buffer[i];
-                    count++;
-                }
-                result[offsetResult] = count > 0 ? accum / count : 0;
-                offsetResult++;
-                offsetBuffer = nextOffsetBuffer;
-            }
-            return result;
-        }
-
         async function startMicrophone() {
-            if (!audioCtx || audioCtx.state === 'closed') {
-                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-            }
-            if (audioCtx.state === 'suspended') {
-                await audioCtx.resume();
-            }
-            micStream = await navigator.mediaDevices.getUserMedia({
-                audio: {
-                    channelCount: 1,
-                    echoCancellation: true,
-                    noiseSuppression: false,
-                    autoGainControl: true
-                }
-            });
-            micSource = audioCtx.createMediaStreamSource(micStream);
-
-            const handleAudioBuffer = (rawInput) => {
-                if (!ws || ws.readyState !== WebSocket.OPEN || !isSetupComplete) return;
-                let sum = 0;
-                for (let i = 0; i < rawInput.length; i++) sum += rawInput[i] * rawInput[i];
-                const rms = Math.sqrt(sum / rawInput.length);
-                if (rms > 0.015) state.audioLevel = Math.max(state.audioLevel, Math.min(1, rms * 4.5));
-
-                const input16k = downsampleBuffer(rawInput, audioCtx.sampleRate, 16000);
-                const pcmBuffer = floatTo16BitPCM(input16k);
-                const base64Audio = arrayBufferToBase64(pcmBuffer);
-                ws.send(JSON.stringify({
-                    realtimeInput: {
-                        mediaChunks: [
-                            {
-                                mimeType: 'audio/pcm;rate=16000',
-                                data: base64Audio
-                            }
-                        ]
+            const workletCode = `
+                class MicProcessor extends AudioWorkletProcessor {
+                    process(inputs) {
+                        const input = inputs[0];
+                        if (input && input[0]) {
+                            this.port.postMessage(input[0]);
+                        }
+                        return true;
                     }
-                }));
-                sentChunks++;
-                if (sentChunks === 1 || sentChunks % 20 === 0) {
-                    addLog(`Audio inviato: ${sentChunks} pacchetti (rms: ${rms.toFixed(3)})`);
+                }
+                registerProcessor('mic-processor', MicProcessor);
+            `;
+            const blob = new Blob([workletCode], { type: 'application/javascript' });
+            const url = URL.createObjectURL(blob);
+
+            await audioCtx.audioWorklet.addModule(url);
+            URL.revokeObjectURL(url);
+
+            micSource = audioCtx.createMediaStreamSource(micStream);
+            micProcessor = new AudioWorkletNode(audioCtx, 'mic-processor');
+            silentGain = audioCtx.createGain();
+            silentGain.gain.value = 0.0001; // mantiene vivo l'AudioWorklet su Android senza eco
+
+            const targetRate = 16000;
+            const ratio = audioCtx.sampleRate / targetRate;
+            let bufferAccum = [];
+
+            micProcessor.port.onmessage = (e) => {
+                if (!ws || ws.readyState !== WebSocket.OPEN || state.isPaused) return;
+                try {
+                    const data = e.data;
+                    for (let i = 0; i < data.length; i++) {
+                        bufferAccum.push(data[i]);
+                    }
+                    const needed = Math.floor(2048 * ratio);
+                    if (bufferAccum.length >= needed) {
+                        const slice = bufferAccum.splice(0, needed);
+                        const outLen = Math.floor(slice.length / ratio);
+                        const downsampled = new Float32Array(outLen);
+                        for (let i = 0; i < outLen; i++) {
+                            downsampled[i] = slice[Math.floor(i * ratio)];
+                        }
+                        const pcm16 = floatTo16BitPCM(downsampled);
+                        const b64 = arrayBufferToBase64(pcm16.buffer);
+                        ws.send(JSON.stringify({
+                            realtimeInput: {
+                                mediaChunks: [{
+                                    mimeType: 'audio/pcm;rate=16000',
+                                    data: b64
+                                }]
+                            }
+                        }));
+                        sentChunks++;
+                    }
+                } catch (err) {
+                    addLog('Errore invio audio: ' + err.message);
                 }
             };
 
-            silentGain = audioCtx.createGain();
-            silentGain.gain.value = 0.0001; // Impercettibile ma mantiene attivo l'AudioWorklet su Android
+            micSource.connect(micProcessor);
+            micProcessor.connect(silentGain);
             silentGain.connect(audioCtx.destination);
-
-            if (audioCtx.audioWorklet) {
-                const workletCode = `
-                    class PCMProcessor extends AudioWorkletProcessor {
-                        constructor() {
-                            super();
-                            this.buffer = new Float32Array(2048);
-                            this.offset = 0;
-                        }
-                        process(inputs) {
-                            const input = inputs[0];
-                            if (input && input[0]) {
-                                const channel = input[0];
-                                for (let i = 0; i < channel.length; i++) {
-                                    this.buffer[this.offset++] = channel[i];
-                                    if (this.offset >= this.buffer.length) {
-                                        this.port.postMessage(this.buffer.slice());
-                                        this.offset = 0;
-                                    }
-                                }
-                            }
-                            return true;
-                        }
-                    }
-                    registerProcessor('pcm-processor', PCMProcessor);
-                `;
-                const blob = new Blob([workletCode], { type: 'application/javascript' });
-                const workletUrl = URL.createObjectURL(blob);
-                await audioCtx.audioWorklet.addModule(workletUrl);
-                URL.revokeObjectURL(workletUrl);
-
-                micProcessor = new AudioWorkletNode(audioCtx, 'pcm-processor');
-                micProcessor.port.onmessage = (e) => {
-                    try {
-                        handleAudioBuffer(e.data);
-                    } catch (err) {
-                        addLog('ERRORE worklet: ' + err.message);
-                    }
-                };
-                micSource.connect(micProcessor);
-                micProcessor.connect(silentGain);
-                addLog('AudioWorklet v7 attivato');
-            } else {
-                micProcessor = audioCtx.createScriptProcessor(4096, 1, 1);
-                micProcessor.onaudioprocess = (e) => handleAudioBuffer(e.inputBuffer.getChannelData(0));
-                micSource.connect(micProcessor);
-                micProcessor.connect(silentGain);
-                addLog('ScriptProcessor v7 attivato (fallback)');
-            }
+            addLog(`Microfono attivo (${audioCtx.sampleRate}Hz -> 16000Hz)`);
         }
 
         function playPcmChunk(base64Data) {
-            if (!audioCtx || audioCtx.state === 'closed') return;
+            if (!audioCtx || state.isPaused) return;
             if (audioCtx.state === 'suspended') {
                 audioCtx.resume().catch(() => {});
             }
-            const int16 = base64ToInt16Array(base64Data);
-            const float32 = new Float32Array(int16.length);
-            let sum = 0;
-            for (let i = 0; i < int16.length; i++) {
-                const v = int16[i] / 32768.0;
-                float32[i] = v;
-                sum += v * v;
-            }
-            const rms = Math.sqrt(sum / float32.length);
-            state.audioLevel = Math.min(1, rms * 5.5);
 
-            const buffer = audioCtx.createBuffer(1, float32.length, 24000);
-            buffer.getChannelData(0).set(float32);
+            const binary = atob(base64Data);
+            const len = binary.length;
+            const bytes = new Uint8Array(len);
+            for (let i = 0; i < len; i++) {
+                bytes[i] = binary.charCodeAt(i);
+            }
+            const pcm16 = new Int16Array(bytes.buffer);
+            const float32 = new Float32Array(pcm16.length);
+            let sum = 0;
+            for (let i = 0; i < pcm16.length; i++) {
+                float32[i] = pcm16[i] / 32768;
+                sum += float32[i] * float32[i];
+            }
+            const rms = Math.sqrt(sum / Math.max(1, float32.length));
+            state.audioLevel = Math.min(1, rms * 6);
+
+            const sampleRate = 24000;
+            const audioBuffer = audioCtx.createBuffer(1, float32.length, sampleRate);
+            audioBuffer.getChannelData(0).set(float32);
+
             const source = audioCtx.createBufferSource();
-            source.buffer = buffer;
-            const outGain = audioCtx.createGain();
-            outGain.gain.value = 1.0;
-            source.connect(outGain);
-            outGain.connect(audioCtx.destination);
+            source.buffer = audioBuffer;
+            source.connect(audioCtx.destination);
 
             const now = audioCtx.currentTime;
-            if (nextPlayTime < now) nextPlayTime = now;
+            if (nextPlayTime < now) nextPlayTime = now + 0.05;
             source.start(nextPlayTime);
-            nextPlayTime += buffer.duration;
+            nextPlayTime += audioBuffer.duration;
 
             activeAudioSources.push(source);
             source.onended = () => {
-                const idx = activeAudioSources.indexOf(source);
-                if (idx !== -1) activeAudioSources.splice(idx, 1);
-                try {
-                    source.disconnect();
-                    outGain.disconnect();
-                } catch (e) {}
+                activeAudioSources = activeAudioSources.filter(s => s !== source);
             };
         }
 
-        connectBtn.addEventListener('click', () => {
-            if (state.isConnected) {
-                cleanupSession(true);
-                setStatus('Disconnesso', 'bg-emerald-400');
-                addLog('Sessione fermata e ripulita.');
+        async function startSession() {
+            const apiKey = apiKeyInput.value.trim();
+            if (!apiKey) {
+                settingsModal.classList.remove('hidden');
+                settingsModal.classList.add('flex');
+                setStatus('Inserisci la tua API Key', 'bg-amber-400');
                 return;
             }
-            const key = apiKeyInput.value.trim();
-            if (!key) {
-                document.getElementById('settings-panel').classList.remove('hidden');
-                showToast('Inserisci prima la tua chiave API Gemini nelle impostazioni.');
-                return;
-            }
-            // Clean-up preventivo prima di ogni nuova connessione
-            cleanupSession(true);
 
+            cleanupSession(true);
             sentChunks = 0;
             receivedChunks = 0;
-            const logBox = document.getElementById('debug-log');
-            if (logBox) logBox.innerHTML = '';
-            addLog('Avvio connessione Gemini Live v9...');
+            setStatus('Connessione in corso...', 'bg-amber-400');
+            addLog('Avvio connessione Gemini Live v11...');
 
-            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-            audioCtx.resume().then(() => {
-                addLog(`AudioContext stato: ${audioCtx.state}`);
-            }).catch(() => {});
-
-            setStatus('Connessione in corso...', 'bg-amber-400 animate-pulse');
             try {
-                const url = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(key)}`;
+                micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                if (audioCtx.state === 'suspended') {
+                    await audioCtx.resume();
+                }
+
+                const url = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(apiKey)}`;
                 ws = new WebSocket(url);
-                ws.onopen = async () => {
+
+                ws.onopen = () => {
                     addLog('WebSocket aperto. Invio setup...');
-                    state.isConnected = true;
-                    isSetupComplete = false;
-                    connectBtn.textContent = 'Ferma Sessione';
-                    setStatus('Connesso — attiva microfono...', 'bg-emerald-400 animate-pulse');
-                    const voiceName = document.getElementById('voice-select').value;
-                    ws.send(JSON.stringify({
+                    const setupMsg = {
                         setup: {
-                            model: 'models/gemini-2.5-flash-native-audio-preview-09-2025',
+                            model: 'models/gemini-2.5-flash-native-audio-preview-12-2025',
                             generationConfig: {
                                 responseModalities: ['AUDIO'],
-                                speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } }
+                                speechConfig: {
+                                    voiceConfig: {
+                                        prebuiltVoiceConfig: {
+                                            voiceName: voiceSelect.value || 'Aoede'
+                                        }
+                                    }
+                                }
                             },
                             tools: [{ googleSearch: {} }]
                         }
-                    }));
-                    try {
-                        await startMicrophone();
-                        addLog(`Microfono attivo (${audioCtx.sampleRate}Hz -> 16000Hz)`);
-                        setStatus('In ascolto (Gemini Live attivo)', 'bg-emerald-400 animate-pulse');
-                        showToast('Connesso! Parla pure nel microfono.');
-                    } catch (micErr) {
-                        addLog('ERRORE microfono: ' + micErr.message);
-                        showToast('Microfono bloccato: ' + micErr.message);
-                        setStatus('Connesso (senza microfono)', 'bg-amber-400');
-                    }
+                    };
+                    ws.send(JSON.stringify(setupMsg));
                 };
+
                 ws.onmessage = async (event) => {
+                    let text = event.data;
+                    if (text instanceof Blob) {
+                        text = await text.text();
+                    }
                     try {
-                        const raw = event.data instanceof Blob ? await event.data.text() : event.data;
-                        const data = JSON.parse(raw);
+                        const data = JSON.parse(text);
                         if (data.error) {
                             addLog('ERRORE Server: ' + (data.error.message || JSON.stringify(data.error)));
                             return;
                         }
                         if (data.setupComplete) {
-                            isSetupComplete = true;
-                            addLog('setupComplete ricevuto! Inizio invio audio.');
+                            state.isConnected = true;
+                            state.isPaused = false;
+                            playBtn.disabled = true;
+                            pauseBtn.disabled = false;
+                            stopBtn.disabled = false;
+                            setStatus('In ascolto (Gemini Live v11)', 'bg-emerald-400');
+                            await startMicrophone();
                             return;
                         }
                         if (data.serverContent?.interrupted) {
-                            stopAllAudioPlayback();
                             addLog('Interruzione rilevata: audio precedente fermato');
+                            stopAllAudioPlayback();
+                            return;
+                        }
+                        const parts = data.serverContent?.modelTurn?.parts;
+                        if (parts) {
+                            for (const p of parts) {
+                                if (p.inlineData?.data) {
+                                    receivedChunks++;
+                                    playPcmChunk(p.inlineData.data);
+                                }
+                            }
                         }
                         if (data.serverContent?.turnComplete) {
                             addLog('Turno completato — in attesa di nuova domanda...');
                         }
-                        const parts = data.serverContent?.modelTurn?.parts || [];
-                        for (const p of parts) {
-                            if (p.inlineData && p.inlineData.mimeType?.startsWith('audio/')) {
-                                receivedChunks++;
-                                if (receivedChunks === 1 || receivedChunks % 15 === 0) {
-                                    addLog(`Risposta audio ricevuta: ${receivedChunks} chunk`);
-                                }
-                                playPcmChunk(p.inlineData.data);
-                            }
-                        }
-                    } catch (parseErr) {
-                        addLog('Errore parsing messaggio server');
+                    } catch (e) {
+                        addLog('Errore parsing messaggio: ' + e.message);
                     }
                 };
+
                 ws.onerror = () => {
-                    addLog('ERRORE WebSocket!');
-                    showToast('Errore di connessione WebSocket. Verifica la chiave API.');
-                    setStatus('Errore connessione', 'bg-rose-500');
+                    setStatus('Errore WebSocket', 'bg-rose-500');
+                    addLog('Errore di connessione WebSocket');
                 };
-                ws.onclose = (ev) => {
+
+                ws.onclose = () => {
                     cleanupSession(true);
-                    const reason = ev.reason ? ` (${ev.reason})` : '';
-                    addLog(`Chiuso: code=${ev.code}${reason}`);
-                    setStatus('Disconnesso' + reason, 'bg-amber-400');
-                    if (ev.code !== 1000 && ev.code !== 1005) {
-                        showToast(`Sessione chiusa: ${ev.code}${reason}`, 5000);
-                    }
+                    setStatus('Disconnesso (v11)', 'bg-slate-400');
                 };
             } catch (err) {
-                addLog('Eccezione: ' + err.message);
-                showToast('Impossibile avviare la connessione: ' + err.message);
+                setStatus('Errore microfono o avvio', 'bg-rose-500');
+                addLog('Errore avvio: ' + err.message);
+                cleanupSession(true);
             }
+        }
+
+        // --- Eventi UI ---
+        playBtn.addEventListener('click', () => {
+            requestGyroPermissionIfNeeded();
+            if (state.isConnected && state.isPaused) {
+                state.isPaused = false;
+                playBtn.disabled = true;
+                pauseBtn.disabled = false;
+                setStatus('In ascolto (Gemini Live v11)', 'bg-emerald-400');
+                return;
+            }
+            startSession();
         });
 
-        window.onload = function () {
-            cleanupSession(true);
-            initScene();
+        pauseBtn.addEventListener('click', () => {
+            if (!state.isConnected) return;
+            state.isPaused = true;
+            stopAllAudioPlayback();
+            playBtn.disabled = false;
+            pauseBtn.disabled = true;
+            setStatus('In pausa (v11)', 'bg-amber-400');
+        });
+
+        stopBtn.addEventListener('click', () => cleanupSession(false));
+
+        settingsBtn.addEventListener('click', () => {
+            settingsModal.classList.remove('hidden');
+            settingsModal.classList.add('flex');
+        });
+
+        closeSettingsBtn.addEventListener('click', () => {
+            settingsModal.classList.add('hidden');
+            settingsModal.classList.remove('flex');
+        });
+
+        saveSettingsBtn.addEventListener('click', () => {
+            localStorage.setItem('gemini_api_key', apiKeyInput.value.trim());
+            localStorage.setItem('gemini_voice', voiceSelect.value);
+            settingsModal.classList.add('hidden');
+            settingsModal.classList.remove('flex');
+            setStatus('Impostazioni salvate (v11)', 'bg-emerald-400');
+        });
+
+        window.addEventListener('pagehide', () => cleanupSession(true));
+        window.addEventListener('onload', () => {});
+        window.onload = () => {
+            initThree();
             animate();
         };
     </script>
