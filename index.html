@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Avatar 3D per Gemini Live v8</title>
+    <title>Avatar 3D per Gemini Live v9</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Three.js r128 -->
@@ -52,7 +52,7 @@
             <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
             <div>
                 <h1 class="text-sm sm:text-base font-semibold leading-tight">Avatar Gemini Live</h1>
-                <p id="status-text" class="text-[11px] text-slate-300 leading-tight">Pronto (v8 attiva)</p>
+                <p id="status-text" class="text-[11px] text-slate-300 leading-tight">Pronto (v9 attiva)</p>
             </div>
         </div>
 
@@ -107,7 +107,7 @@
 
     <!-- Pannello log diagnostico -->
     <div id="debug-log" class="absolute bottom-24 left-3 right-3 sm:left-auto sm:right-4 sm:w-80 z-20 glass-panel rounded-xl p-2.5 text-[10px] font-mono text-emerald-300/90 max-h-28 overflow-y-auto pointer-events-auto border border-emerald-500/20">
-        <div>[Pronto] v8 Interruzioni Audio + Google Search — in attesa...</div>
+        <div>[Pronto] v9 Interruzioni Safe + Diagnostica — in attesa...</div>
     </div>
 
     <!-- Barra controlli inferiore -->
@@ -462,21 +462,26 @@
         demoBtn.addEventListener('click', () => {
             state.isDemoPlaying = !state.isDemoPlaying;
             demoBtn.textContent = state.isDemoPlaying ? 'Ferma Test' : 'Test Animazione';
-            setStatus(state.isDemoPlaying ? 'Test animazione attivo' : 'Pronto (v8 attiva)',
+            setStatus(state.isDemoPlaying ? 'Test animazione attivo' : 'Pronto (v9 attiva)',
                 state.isDemoPlaying ? 'bg-cyan-400 animate-pulse' : 'bg-emerald-400');
         });
 
         // Ferma immediatamente tutti i chunk audio in riproduzione o in coda
         function stopAllAudioPlayback() {
-            while (activeAudioSources.length > 0) {
-                const src = activeAudioSources.pop();
+            const sources = activeAudioSources.slice();
+            activeAudioSources = [];
+            for (let i = 0; i < sources.length; i++) {
+                const src = sources[i];
                 try {
                     src.onended = null;
-                    src.stop();
-                    src.disconnect();
+                    src.stop(0);
                 } catch (e) {}
             }
-            nextPlayTime = audioCtx ? audioCtx.currentTime : 0;
+            if (audioCtx && audioCtx.state !== 'closed') {
+                nextPlayTime = audioCtx.currentTime;
+            } else {
+                nextPlayTime = 0;
+            }
             state.audioLevel = 0;
         }
 
@@ -737,7 +742,7 @@
             receivedChunks = 0;
             const logBox = document.getElementById('debug-log');
             if (logBox) logBox.innerHTML = '';
-            addLog('Avvio connessione Gemini Live v8...');
+            addLog('Avvio connessione Gemini Live v9...');
 
             audioCtx = new (window.AudioContext || window.webkitAudioContext)();
             audioCtx.resume().then(() => {
@@ -780,6 +785,10 @@
                     try {
                         const raw = event.data instanceof Blob ? await event.data.text() : event.data;
                         const data = JSON.parse(raw);
+                        if (data.error) {
+                            addLog('ERRORE Server: ' + (data.error.message || JSON.stringify(data.error)));
+                            return;
+                        }
                         if (data.setupComplete) {
                             isSetupComplete = true;
                             addLog('setupComplete ricevuto! Inizio invio audio.');
