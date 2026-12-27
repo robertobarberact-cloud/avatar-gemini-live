@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Avatar 3D per Gemini Live v12</title>
+    <title>Avatar 3D per Gemini Live v13</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Three.js -->
@@ -52,7 +52,7 @@
             <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]"></span>
             <div>
                 <h1 class="text-sm sm:text-base font-semibold leading-tight">Avatar Gemini Live</h1>
-                <p id="status-text" class="text-[11px] text-slate-300 leading-tight">Pronto (v12 attiva)</p>
+                <p id="status-text" class="text-[11px] text-slate-300 leading-tight">Pronto (v13 attiva)</p>
             </div>
         </div>
 
@@ -163,6 +163,7 @@
         let silentGain = null;
         let nextPlayTime = 0;
         let activeAudioSources = [];
+        let wakeLock = null;
 
         // Riferimenti UI
         const statusDot = document.getElementById('status-dot');
@@ -200,6 +201,40 @@
             systemPromptInput.value = savedPrompt;
         }
         loadSettings();
+
+        // ============================================================
+        // SCREEN WAKE LOCK (mantiene lo schermo acceso in sessione v13)
+        // ============================================================
+        async function requestWakeLock() {
+            if (!('wakeLock' in navigator)) return;
+            try {
+                if (wakeLock) return;
+                wakeLock = await navigator.wakeLock.request('screen');
+                addLog('Wake Lock attivo: lo schermo resterà acceso.');
+                wakeLock.addEventListener('release', () => {
+                    wakeLock = null;
+                    addLog('Wake Lock rilasciato.');
+                });
+            } catch (err) {
+                addLog('Errore Wake Lock: ' + err.message);
+            }
+        }
+
+        async function releaseWakeLock() {
+            if (!wakeLock) return;
+            try {
+                await wakeLock.release();
+                wakeLock = null;
+            } catch (err) {
+                addLog('Errore rilascio Wake Lock: ' + err.message);
+            }
+        }
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && state.isConnected) {
+                requestWakeLock();
+            }
+        });
 
         // ============================================================
         // GIROSCOPIO / ACCELEROMETRO (v11 + sblocco al primo tap v12)
@@ -535,6 +570,7 @@
         // ============================================================
         function cleanupSession(silent = false) {
             stopAllAudioPlayback();
+            releaseWakeLock();
             state.isConnected = false;
             state.isPaused = false;
 
@@ -568,7 +604,7 @@
             stopBtn.disabled = true;
 
             if (!silent) {
-                setStatus('Sessione terminata (v12)', 'bg-slate-400');
+                setStatus('Sessione terminata (v13)', 'bg-slate-400');
                 addLog('Sessione chiusa e risorse pulite.');
             }
         }
@@ -584,9 +620,10 @@
 
             await requestGyroPermissionIfNeeded();
             cleanupSession(true);
+            await requestWakeLock();
 
             setStatus('Connessione in corso...', 'bg-amber-400');
-            addLog('Avvio connessione Gemini Live v12...');
+            addLog('Avvio connessione Gemini Live v13...');
 
             try {
                 // Richiesta microfono al tap utente
@@ -651,7 +688,7 @@
                             playBtn.disabled = true;
                             pauseBtn.disabled = false;
                             stopBtn.disabled = false;
-                            setStatus('In ascolto (Gemini Live v12)', 'bg-emerald-400');
+                            setStatus('In ascolto (Gemini Live v13)', 'bg-emerald-400');
                             await startMicrophone();
                             return;
                         }
@@ -682,7 +719,7 @@
 
                 ws.onclose = () => {
                     cleanupSession(true);
-                    setStatus('Disconnesso (v12)', 'bg-slate-400');
+                    setStatus('Disconnesso (v13)', 'bg-slate-400');
                 };
             } catch (err) {
                 addLog('Errore avvio: ' + err.message);
@@ -697,13 +734,23 @@
         playBtn.addEventListener('click', async () => {
             await requestGyroPermissionIfNeeded();
             if (state.isConnected && state.isPaused) {
+                await requestWakeLock();
                 state.isPaused = false;
                 playBtn.disabled = true;
                 pauseBtn.disabled = false;
-                setStatus('In ascolto (Gemini Live v12)', 'bg-emerald-400');
+                setStatus('In ascolto (Gemini Live v13)', 'bg-emerald-400');
                 return;
             }
             startSession();
+        });
+
+        pauseBtn.addEventListener('click', () => {
+            if (!state.isConnected) return;
+            state.isPaused = true;
+            stopAllAudioPlayback();
+            playBtn.disabled = false;
+            pauseBtn.disabled = true;
+            setStatus('In pausa (v13)', 'bg-amber-400');
         });
 
         pauseBtn.addEventListener('click', () => {
@@ -736,7 +783,7 @@
             localStorage.setItem('gemini_live_voice', voiceSelect.value);
             localStorage.setItem('gemini_live_system_prompt', systemPromptInput.value.trim());
             closeModal();
-            setStatus('Impostazioni salvate (v12)', 'bg-emerald-400');
+            setStatus('Impostazioni salvate (v13)', 'bg-emerald-400');
         });
 
         // Sblocca automaticamente il giroscopio al primo tocco qualsiasi sullo schermo
