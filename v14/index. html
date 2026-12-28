@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Avatar 3D per Gemini Live v14</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle at center, #0f172a 0%, #020617 100%);
+            color: #f8fafc;
+            touch-action: manipulation;
+        }
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .glass {
+            background: rgba(15, 23, 42, 0.65);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+    </style>
+</head>
+<body class="relative w-full h-full select-none">
+
+    <!-- Canvas 3D Fullscreen -->
+    <div id="canvas-container"></div>
+
+    <!-- Header superiore -->
+    <header class="fixed top-4 left-4 right-4 z-20 flex items-center justify-between pointer-events-none">
+        <div class="glass pointer-events-auto flex items-center gap-3 px-4 py-2.5 rounded-2xl shadow-lg">
+            <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]"></span>
+            <div>
+                <h1 class="text-sm sm:text-base font-semibold leading-tight">Avatar Gemini Live</h1>
+                <p id="status-text" class="text-[11px] text-slate-300 leading-tight">Pronto (v14 attiva)</p>
+            </div>
+        </div>
+
+        <!-- Bottone Impostazioni (Ingranaggio) -->
+        <button id="settings-btn" aria-label="Impostazioni" class="glass pointer-events-auto p-3 rounded-2xl shadow-lg hover:bg-slate-800/80 active:scale-95 transition-all text-slate-200 hover:text-white">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="3"></circle>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+        </button>
+    </header>
+
+    <!-- Barra Controlli Inferiore: Play, Pausa, Stop -->
+    <footer class="fixed bottom-6 left-0 right-0 z-20 flex justify-center pointer-events-none px-4">
+        <div class="glass pointer-events-auto flex items-center gap-4 px-5 py-3 rounded-3xl shadow-2xl">
+            <!-- Play / Start -->
+            <button id="play-btn" aria-label="Avvia o Riprendi" class="w-12 h-12 rounded-2xl bg-cyan-500 hover:bg-cyan-400 active:scale-95 text-slate-950 flex items-center justify-center shadow-[0_0_20px_rgba(6,182,212,0.45)] transition-all disabled:opacity-40 disabled:pointer-events-none">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 ml-0.5" viewBox="0 0 24 24" fill="currentColor">
+                    <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                </svg>
+            </button>
+
+            <!-- Pausa -->
+            <button id="pause-btn" aria-label="Pausa" disabled class="w-12 h-12 rounded-2xl bg-amber-500/90 hover:bg-amber-400 active:scale-95 text-slate-950 flex items-center justify-center shadow-lg transition-all disabled:opacity-35 disabled:pointer-events-none">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" viewBox="0 0 24 24" fill="currentColor">
+                    <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+                    <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+                </svg>
+            </button>
+
+            <!-- Stop -->
+            <button id="stop-btn" aria-label="Ferma Sessione" disabled class="w-12 h-12 rounded-2xl bg-rose-500/90 hover:bg-rose-400 active:scale-95 text-white flex items-center justify-center shadow-lg transition-all disabled:opacity-35 disabled:pointer-events-none">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+                    <rect x="5" y="5" width="14" height="14" rx="2"></rect>
+                </svg>
+            </button>
+        </div>
+    </footer>
+
+    <!-- Modale Impostazioni -->
+    <div id="settings-modal" class="fixed inset-0 z-30 hidden items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
+        <div class="glass w-full max-w-md rounded-3xl p-6 shadow-2xl border border-slate-700/60">
+            <div class="flex items-center justify-between mb-5">
+                <h2 class="text-lg font-semibold text-white">Impostazioni Gemini Live</h2>
+                <button id="close-settings-btn" class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800/80 transition">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+
+            <div class="space-y-4">
+                <div>
+                    <label for="api-key-input" class="block text-xs font-medium text-slate-300 mb-1.5">Gemini API Key</label>
+                    <input id="api-key-input" type="password" placeholder="AIza..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500">
+                    <p class="text-[11px] text-slate-400 mt-1">La chiave viene salvata solo nel browser (localStorage).</p>
+                </div>
+
+                <div>
+                    <label for="voice-select" class="block text-xs font-medium text-slate-300 mb-1.5">Voce</label>
+                    <select id="voice-select" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700 text-sm text-white focus:outline-none focus:ring-2 focus:ring-cyan-500">
+                        <option value="Aoede">Aoede</option>
+                        <option value="Charon">Charon</option>
+                        <option value="Fenrir">Fenrir</option>
+                        <option value="Kore">Kore</option>
+                        <option value="Puck">Puck</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="system-prompt-input" class="block text-xs font-medium text-slate-300 mb-1.5">Istruzioni di sistema</label>
+                    <textarea id="system-prompt-input" rows="3" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500" placeholder="Rispondi in modo amichevole e conciso in italiano."></textarea>
+                </div>
+            </div>
+
+            <div class="mt-6 flex justify-end gap-3">
+                <button id="cancel-settings-btn" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800/80 transition">Annulla</button>
+                <button id="save-settings-btn" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-cyan-500 hover:bg-cyan-400 text-slate-950 shadow-lg transition">Salva</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============================================================
+        // STATO GLOBALE E CONFIGURAZIONE
+        // ============================================================
+        const state = {
+            isConnected: false,
+            isPaused: false,
+            audioLevel: 0,
+            targetAudioLevel: 0,
+            gyroX: 0,
+            gyroY: 0,
+            gyroPermissionAsked: false,
+            blinkTimer: 0,
+            isBlinking: false
+        };
+
+        const WS_URL_BASE = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContent';
+        const MODEL_NAME = 'models/gemini-2.5-flash-native-audio-preview-09-2025';
+
+        let ws = null;
+        let audioCtx = null;
+        let micStream = null;
+        let micSource = null;
+        let workletNode = null;
+        let silentGain = null;
+        let nextPlayTime = 0;
+        let activeAudioSources = [];
+        let wakeLock = null;
+
+        // Riferimenti UI
+        const statusDot = document.getElementById('status-dot');
+        const statusText = document.getElementById('status-text');
+        const playBtn = document.getElementById('play-btn');
+        const pauseBtn = document.getElementById('pause-btn');
+        const stopBtn = document.getElementById('stop-btn');
+        const settingsBtn = document.getElementById('settings-btn');
+        const settingsModal = document.getElementById('settings-modal');
+        const closeSettingsBtn = document.getElementById('close-settings-btn');
+        const cancelSettingsBtn = document.getElementById('cancel-settings-btn');
+        const saveSettingsBtn = document.getElementById('save-settings-btn');
+        const apiKeyInput = document.getElementById('api-key-input');
+        const voiceSelect = document.getElementById('voice-select');
+        const systemPromptInput = document.getElementById('system-prompt-input');
+
+        // Log solo in console (il riquadro log su schermo è stato rimosso nella v10)
+        function addLog(msg) {
+            const t = new Date().toLocaleTimeString('it-IT');
+            console.log(`[${t}] ${msg}`);
+        }
+
+        function setStatus(text, dotColorClass = 'bg-emerald-400') {
+            statusText.textContent = text;
+            statusDot.className = `w-2.5 h-2.5 rounded-full ${dotColorClass} shadow-[0_0_8px_rgba(52,211,153,0.6)]`;
+        }
+
+        // Caricamento impostazioni salvate
+        function loadSettings() {
+            const savedKey = localStorage.getItem('gemini_live_api_key') || '';
+            const savedVoice = localStorage.getItem('gemini_live_voice') || 'Aoede';
+            const savedPrompt = localStorage.getItem('gemini_live_system_prompt') || 'Rispondi in modo naturale, amichevole e conciso in italiano.';
+            apiKeyInput.value = savedKey;
+            voiceSelect.value = savedVoice;
+            systemPromptInput.value = savedPrompt;
+        }
+        loadSettings();
+
+        // ============================================================
+        // SCREEN WAKE LOCK (mantiene lo schermo acceso in sessione v13)
+        // ============================================================
+        async function requestWakeLock() {
+            if (!('wakeLock' in navigator)) return;
+            try {
+                if (wakeLock) return;
+                wakeLock = await navigator.wakeLock.request('screen');
+                addLog('Wake Lock attivo: lo schermo resterà acceso.');
+                wakeLock.addEventListener('release', () => {
+                    wakeLock = null;
+                    addLog('Wake Lock rilasciato.');
+                });
+            } catch (err) {
+                addLog('Errore Wake Lock: ' + err.message);
+            }
+        }
+
+        async function releaseWakeLock() {
+            if (!wakeLock) return;
+            try {
+                await wakeLock.release();
+                wakeLock = null;
+            } catch (err) {
+                addLog('Errore rilascio Wake Lock: ' + err.message);
+            }
+        }
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && state.isConnected) {
+                requestWakeLock();
+            }
+        });
+
+        // ============================================================
+        // GIROSCOPIO / ACCELEROMETRO (v11 + sblocco al primo tap v12)
+        // ============================================================
+        function handleDeviceOrientation(event) {
+            const gamma = typeof event.gamma === 'number' ? event.gamma : 0; // sinistra/destra (-90..90)
+            const beta = typeof event.beta === 'number' ? event.beta : 0;   // avanti/indietro (-180..180)
+            // Movimento opposto all'inclinazione del telefono
+            const clampedGamma = Math.max(-35, Math.min(35, gamma));
+            const clampedBeta = Math.max(-35, Math.min(35, beta - 45));
+            state.gyroX = -clampedGamma / 35;
+            state.gyroY = -clampedBeta / 35;
+        }
+
+        async function requestGyroPermissionIfNeeded() {
+            if (state.gyroPermissionAsked) return;
+            state.gyroPermissionAsked = true;
+            try {
+                if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+                    const response = await DeviceOrientationEvent.requestPermission();
+                    if (response === 'granted') {
+                        window.addEventListener('deviceorientation', handleDeviceOrientation, true);
+                        addLog('Giroscopio autorizzato e attivo.');
+                    } else {
+                        addLog('Permesso giroscopio negato.');
+                    }
+                } else {
+                    window.addEventListener('deviceorientation', handleDeviceOrientation, true);
+                    addLog('Giroscopio attivo.');
+                }
+            } catch (err) {
+                addLog('Errore attivazione giroscopio: ' + err.message);
+            }
+        }
+
+        // ============================================================
+        // SCENA THREE.JS E AVATAR 3D
+        // ============================================================
+        let scene, camera, renderer;
+        let avatarGroup, eyesGroup, leftEye, rightEye, leftBrow, rightBrow;
+        let ring1, ring2, particles;
+
+        function initThree() {
+            const container = document.getElementById('canvas-container');
+            scene = new THREE.Scene();
+
+            camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+            camera.position.set(0, 0, 6.2);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            container.appendChild(renderer.domElement);
+
+            // Luci
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.85);
+            scene.add(ambientLight);
+            const pointLight = new THREE.PointLight(0x38bdf8, 2, 20);
+            pointLight.position.set(3, 3, 5);
+            scene.add(pointLight);
+
+            // Gruppo Avatar
+            avatarGroup = new THREE.Group();
+            scene.add(avatarGroup);
+
+            // Sfera interna luminosa
+            const coreGeo = new THREE.SphereGeometry(1.05, 32, 32);
+            const coreMat = new THREE.MeshStandardMaterial({
+                color: 0x0ea5e9,
+                emissive: 0x0369a1,
+                emissiveIntensity: 0.45,
+                roughness: 0.25,
+                metalness: 0.3,
+                transparent: true,
+                opacity: 0.6
+            });
+            const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+            avatarGroup.add(coreMesh);
+
+            // Wireframe esterno
+            const wireGeo = new THREE.IcosahedronGeometry(1.65, 2);
+            const wireMat = new THREE.MeshBasicMaterial({
+                color: 0x38bdf8,
+                wireframe: true,
+                transparent: true,
+                opacity: 0.32
+            });
+            const wireMesh = new THREE.Mesh(wireGeo, wireMat);
+            avatarGroup.add(wireMesh);
+
+            // Occhi e sopracciglia
+            eyesGroup = new THREE.Group();
+            eyesGroup.position.set(0, 0.05, 1.02);
+            avatarGroup.add(eyesGroup);
+
+            const eyeGeo = new THREE.CircleGeometry(0.24, 32);
+            const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
+            leftEye = new THREE.Mesh(eyeGeo, eyeMat);
+            leftEye.position.set(-0.42, -0.05, 0);
+            eyesGroup.add(leftEye);
+
+            rightEye = new THREE.Mesh(eyeGeo, eyeMat);
+            rightEye.position.set(0.42, -0.05, 0);
+            eyesGroup.add(rightEye);
+
+            const browGeo = new THREE.PlaneGeometry(0.46, 0.09);
+            const browMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+
+            leftBrow = new THREE.Mesh(browGeo, browMat);
+            leftBrow.position.set(-0.42, 0.34, 0.02);
+            eyesGroup.add(leftBrow);
+
+            rightBrow = new THREE.Mesh(browGeo, browMat);
+            rightBrow.position.set(0.42, 0.34, 0.02);
+            eyesGroup.add(rightBrow);
+
+            // Anelli orbitali
+            const ringGeo1 = new THREE.TorusGeometry(2.15, 0.025, 16, 100);
+            const ringMat1 = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.5 });
+            ring1 = new THREE.Mesh(ringGeo1, ringMat1);
+            ring1.rotation.x = Math.PI / 2.2;
+            scene.add(ring1);
+
+            const ringGeo2 = new THREE.TorusGeometry(2.45, 0.018, 16, 100);
+            const ringMat2 = new THREE.MeshBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.4 });
+            ring2 = new THREE.Mesh(ringGeo2, ringMat2);
+            ring2.rotation.x = -Math.PI / 3;
+            ring2.rotation.y = Math.PI / 4;
+            scene.add(ring2);
+
+            // Particelle di sfondo
+            const pCount = 120;
+            const pPos = new Float32Array(pCount * 3);
+            for (let i = 0; i < pCount * 3; i++) {
+                pPos[i] = (Math.random() - 0.5) * 14;
+            }
+            const pGeo = new THREE.BufferGeometry();
+            pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+            const pMat = new THREE.PointsMaterial({ color: 0x38bdf8, size: 0.045, transparent: true, opacity: 0.65 });
+            particles = new THREE.Points(pGeo, pMat);
+            scene.add(particles);
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const t = performance.now() * 0.001;
+
+            // Smooth audio level
+            state.audioLevel += (state.targetAudioLevel - state.audioLevel) * 0.2;
+            state.targetAudioLevel *= 0.92;
+
+            const scale = 1 + state.audioLevel * 0.22 + Math.sin(t * 1.5) * 0.02;
+            avatarGroup.scale.set(scale, scale, scale);
+
+            // Rotazione occhi/testa in senso opposto al giroscopio
+            const targetRotY = state.gyroX * 0.35 + Math.sin(t * 0.6) * 0.04;
+            const targetRotX = state.gyroY * 0.25 + Math.cos(t * 0.5) * 0.03;
+            avatarGroup.rotation.y += (targetRotY - avatarGroup.rotation.y) * 0.1;
+            avatarGroup.rotation.x += (targetRotX - avatarGroup.rotation.x) * 0.1;
+
+            // Spostamento aggiuntivo degli occhi per effetto parallasse
+            eyesGroup.position.x += (state.gyroX * 0.18 - eyesGroup.position.x) * 0.12;
+            eyesGroup.position.y += (0.05 + state.gyroY * 0.14 - eyesGroup.position.y) * 0.12;
+
+            // Battito ciglia naturale
+            state.blinkTimer += 0.016;
+            if (state.blinkTimer > 3.5 + Math.random() * 2.5) {
+                state.isBlinking = true;
+                state.blinkTimer = 0;
+            }
+            const blinkTarget = state.isBlinking ? 0.12 : 1;
+            leftEye.scale.y += (blinkTarget - leftEye.scale.y) * 0.35;
+            rightEye.scale.y += (blinkTarget - rightEye.scale.y) * 0.35;
+            if (leftEye.scale.y < 0.2) state.isBlinking = false;
+
+            // Movimento sopracciglia con la voce
+            const browOffset = 0.34 + state.audioLevel * 0.1;
+            leftBrow.position.y += (browOffset - leftBrow.position.y) * 0.25;
+            rightBrow.position.y += (browOffset - rightBrow.position.y) * 0.25;
+
+            // Anelli e particelle
+            ring1.rotation.z += 0.004 + state.audioLevel * 0.015;
+            ring2.rotation.z -= 0.003 + state.audioLevel * 0.01;
+            particles.rotation.y += 0.0008;
+
+            renderer.render(scene, camera);
+        }
+
+        // ============================================================
+        // GESTIONE AUDIO IN USCITA E INTERRUZIONI (v8/v9)
+        // ============================================================
+        function stopAllAudioPlayback() {
+            while (activeAudioSources.length > 0) {
+                const src = activeAudioSources.pop();
+                try {
+                    src.onended = null;
+                    src.stop(0);
+                } catch (e) {
+                    // Sorgente già fermata
+                }
+            }
+            nextPlayTime = audioCtx ? audioCtx.currentTime : 0;
+            state.targetAudioLevel = 0;
+        }
+
+        function playPcmChunk(base64Data) {
+            if (!audioCtx || state.isPaused) return;
+            try {
+                const binary = atob(base64Data);
+                const len = binary.length;
+                const bytes = new Uint8Array(len);
+                for (let i = 0; i < len; i++) {
+                    bytes[i] = binary.charCodeAt(i);
+                }
+                const int16 = new Int16Array(bytes.buffer);
+                const float32 = new Float32Array(int16.length);
+                let sum = 0;
+                for (let i = 0; i < int16.length; i++) {
+                    const s = int16[i] / 32768.0;
+                    float32[i] = s;
+                    sum += Math.abs(s);
+                }
+
+                // Aggiorna livello animazione
+                const rms = sum / (int16.length || 1);
+                state.targetAudioLevel = Math.min(1, rms * 6.5);
+
+                const buffer = audioCtx.createBuffer(1, float32.length, 24000);
+                buffer.getChannelData(0).set(float32);
+
+                const src = audioCtx.createBufferSource();
+                src.buffer = buffer;
+                src.connect(audioCtx.destination);
+
+                const now = audioCtx.currentTime;
+                if (nextPlayTime < now) {
+                    nextPlayTime = now + 0.04;
+                }
+
+                activeAudioSources.push(src);
+                src.onended = () => {
+                    const idx = activeAudioSources.indexOf(src);
+                    if (idx !== -1) activeAudioSources.splice(idx, 1);
+                };
+
+                src.start(nextPlayTime);
+                nextPlayTime += buffer.duration;
+            } catch (err) {
+                addLog('Errore riproduzione audio: ' + err.message);
+            }
+        }
+
+        // ============================================================
+        // MICROFONO CON AUDIOWORKLET (v7 + silentGain 0.0001)
+        // ============================================================
+        async function startMicrophone() {
+            const workletCode = `
+                class PcmProcessor extends AudioWorkletProcessor {
+                    constructor() {
+                        super();
+                        this.buffer = [];
+                        this.targetRate = 16000;
+                    }
+                    process(inputs) {
+                        const input = inputs[0];
+                        if (!input || !input[0]) return true;
+                        const channelData = input[0];
+                        const ratio = sampleRate / this.targetRate;
+                        for (let i = 0; i < channelData.length; i += ratio) {
+                            const sample = channelData[Math.floor(i)];
+                            const s = Math.max(-1, Math.min(1, sample));
+                            this.buffer.push(s < 0 ? s * 0x8000 : s * 0x7FFF);
+                        }
+                        if (this.buffer.length >= 1600) {
+                            const int16 = new Int16Array(this.buffer.splice(0, 1600));
+                            this.port.postMessage(int16.buffer, [int16.buffer]);
+                        }
+                        return true;
+                    }
+                }
+                registerProcessor('pcm-processor', PcmProcessor);
+            `;
+
+            const blob = new Blob([workletCode], { type: 'application/javascript' });
+            const workletUrl = URL.createObjectURL(blob);
+            await audioCtx.audioWorklet.addModule(workletUrl);
+            URL.revokeObjectURL(workletUrl);
+
+            micSource = audioCtx.createMediaStreamSource(micStream);
+            workletNode = new AudioWorkletNode(audioCtx, 'pcm-processor');
+
+            workletNode.port.onmessage = (event) => {
+                try {
+                    if (!ws || ws.readyState !== WebSocket.OPEN || state.isPaused) return;
+                    const bytes = new Uint8Array(event.data);
+                    let binary = '';
+                    for (let i = 0; i < bytes.byteLength; i++) {
+                        binary += String.fromCharCode(bytes[i]);
+                    }
+                    const base64 = btoa(binary);
+                    ws.send(JSON.stringify({
+                        realtimeInput: {
+                            mediaChunks: [{
+                                mimeType: 'audio/pcm;rate=16000',
+                                data: base64
+                            }]
+                        }
+                    }));
+                } catch (err) {
+                    addLog('Errore invio audio mic: ' + err.message);
+                }
+            };
+
+            silentGain = audioCtx.createGain();
+            silentGain.gain.value = 0.0001; // Mantiene attivo il grafo audio su Chrome Android
+
+            micSource.connect(workletNode);
+            workletNode.connect(silentGain);
+            silentGain.connect(audioCtx.destination);
+
+            addLog('Microfono e AudioWorklet attivi.');
+        }
+
+        // ============================================================
+        // SESSIONE GEMINI LIVE WEBSOCKET
+        // ============================================================
+        function cleanupSession(silent = false) {
+            stopAllAudioPlayback();
+            releaseWakeLock();
+            state.isConnected = false;
+            state.isPaused = false;
+
+            if (workletNode) {
+                try { workletNode.disconnect(); } catch (e) {}
+                workletNode = null;
+            }
+            if (silentGain) {
+                try { silentGain.disconnect(); } catch (e) {}
+                silentGain = null;
+            }
+            if (micSource) {
+                try { micSource.disconnect(); } catch (e) {}
+                micSource = null;
+            }
+            if (micStream) {
+                micStream.getTracks().forEach(t => t.stop());
+                micStream = null;
+            }
+            if (ws) {
+                try { ws.close(); } catch (e) {}
+                ws = null;
+            }
+            if (audioCtx) {
+                try { audioCtx.close(); } catch (e) {}
+                audioCtx = null;
+            }
+
+            playBtn.disabled = false;
+            pauseBtn.disabled = true;
+            stopBtn.disabled = true;
+
+            if (!silent) {
+                setStatus('Sessione terminata (v14)', 'bg-slate-400');
+                addLog('Sessione chiusa e risorse pulite.');
+            }
+        }
+
+        async function startSession() {
+            const apiKey = apiKeyInput.value.trim();
+            if (!apiKey) {
+                settingsModal.classList.remove('hidden');
+                settingsModal.classList.add('flex');
+                setStatus('Inserisci la API Key', 'bg-amber-400');
+                return;
+            }
+
+            await requestGyroPermissionIfNeeded();
+            cleanupSession(true);
+
+            setStatus('Connessione in corso...', 'bg-amber-400');
+            addLog('Avvio connessione Gemini Live v14...');
+
+            try {
+                // Richiesta microfono al tap utente
+                micStream = await navigator.mediaDevices.getUserMedia({
+                    audio: {
+                        echoCancellation: true,
+                        noiseSuppression: true,
+                        autoGainControl: true
+                    }
+                });
+
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AudioContextClass();
+                if (audioCtx.state === 'suspended') {
+                    await audioCtx.resume();
+                }
+
+                // Attiva il Wake Lock dopo che microfono e audio sono già pronti (senza bloccare)
+                requestWakeLock();
+
+                const url = `${WS_URL_BASE}?key=${encodeURIComponent(apiKey)}`;
+                ws = new WebSocket(url);
+
+                ws.onopen = () => {
+                    addLog('WebSocket aperto. Invio setup...');
+                    const setupMsg = {
+                        setup: {
+                            model: MODEL_NAME,
+                            generationConfig: {
+                                responseModalities: ['AUDIO'],
+                                speechConfig: {
+                                    voiceConfig: {
+                                        prebuiltVoiceConfig: {
+                                            voiceName: voiceSelect.value || 'Aoede'
+                                        }
+                                    }
+                                }
+                            },
+                            systemInstruction: {
+                                parts: [{ text: systemPromptInput.value.trim() || 'Rispondi in italiano.' }]
+                            },
+                            tools: [{ googleSearch: {} }]
+                        }
+                    };
+                    ws.send(JSON.stringify(setupMsg));
+                };
+
+                ws.onmessage = async (event) => {
+                    try {
+                        let textData = event.data;
+                        if (event.data instanceof Blob) {
+                            textData = await event.data.text();
+                        }
+                        const data = JSON.parse(textData);
+
+                        if (data.error) {
+                            addLog('ERRORE Server: ' + JSON.stringify(data.error));
+                            setStatus('Errore dal server', 'bg-rose-500');
+                            return;
+                        }
+
+                        if (data.setupComplete) {
+                            state.isConnected = true;
+                            state.isPaused = false;
+                            playBtn.disabled = true;
+                            pauseBtn.disabled = false;
+                            stopBtn.disabled = false;
+                            setStatus('In ascolto (Gemini Live v14)', 'bg-emerald-400');
+                            await startMicrophone();
+                            return;
+                        }
+
+                        if (data.serverContent?.interrupted) {
+                            addLog('Interruzione rilevata: audio precedente fermato.');
+                            stopAllAudioPlayback();
+                            return;
+                        }
+
+                        const parts = data.serverContent?.modelTurn?.parts;
+                        if (Array.isArray(parts)) {
+                            for (const part of parts) {
+                                if (part.inlineData?.mimeType?.startsWith('audio/pcm')) {
+                                    playPcmChunk(part.inlineData.data);
+                                }
+                            }
+                        }
+                    } catch (err) {
+                        addLog('Errore parsing messaggio: ' + err.message);
+                    }
+                };
+
+                ws.onerror = (err) => {
+                    addLog('Errore WebSocket.');
+                    setStatus('Errore connessione', 'bg-rose-500');
+                };
+
+                ws.onclose = () => {
+                    cleanupSession(true);
+                    setStatus('Disconnesso (v14)', 'bg-slate-400');
+                };
+            } catch (err) {
+                addLog('Errore avvio: ' + err.message);
+                setStatus('Errore microfono', 'bg-rose-500');
+                cleanupSession(true);
+            }
+        }
+
+        // ============================================================
+        // EVENTI PULSANTI E MODALE
+        // ============================================================
+        playBtn.addEventListener('click', async () => {
+            await requestGyroPermissionIfNeeded();
+            if (state.isConnected && state.isPaused) {
+                requestWakeLock();
+                state.isPaused = false;
+                playBtn.disabled = true;
+                pauseBtn.disabled = false;
+                setStatus('In ascolto (Gemini Live v14)', 'bg-emerald-400');
+                return;
+            }
+            startSession();
+        });
+
+        pauseBtn.addEventListener('click', () => {
+            if (!state.isConnected) return;
+            state.isPaused = true;
+            stopAllAudioPlayback();
+            playBtn.disabled = false;
+            pauseBtn.disabled = true;
+            setStatus('In pausa (v14)', 'bg-amber-400');
+        });
+
+        stopBtn.addEventListener('click', () => {
+            cleanupSession(false);
+        });
+
+        settingsBtn.addEventListener('click', () => {
+            settingsModal.classList.remove('hidden');
+            settingsModal.classList.add('flex');
+        });
+
+        const closeModal = () => {
+            settingsModal.classList.add('hidden');
+            settingsModal.classList.remove('flex');
+        };
+        closeSettingsBtn.addEventListener('click', closeModal);
+        cancelSettingsBtn.addEventListener('click', closeModal);
+
+        saveSettingsBtn.addEventListener('click', () => {
+            localStorage.setItem('gemini_live_api_key', apiKeyInput.value.trim());
+            localStorage.setItem('gemini_live_voice', voiceSelect.value);
+            localStorage.setItem('gemini_live_system_prompt', systemPromptInput.value.trim());
+            closeModal();
+            setStatus('Impostazioni salvate (v14)', 'bg-emerald-400');
+        });
+
+        // Sblocca automaticamente il giroscopio al primo tocco qualsiasi sullo schermo
+        window.addEventListener('pointerdown', requestGyroPermissionIfNeeded, { once: true });
+        window.addEventListener('touchstart', requestGyroPermissionIfNeeded, { once: true, passive: true });
+
+        window.addEventListener('pagehide', () => cleanupSession(true));
+        window.onload = () => {
+            initThree();
+            animate();
+        };
+    </script>
+</body>
+</html>
