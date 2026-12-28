@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Avatar 3D per Gemini Live v15</title>
+    <title>Avatar 3D per Gemini Live v16</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Three.js -->
@@ -52,7 +52,7 @@
             <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]"></span>
             <div>
                 <h1 class="text-sm sm:text-base font-semibold leading-tight">Avatar Gemini Live</h1>
-                <p id="status-text" class="text-[11px] text-slate-300 leading-tight">Pronto (v15 attiva)</p>
+                <p id="status-text" class="text-[11px] text-slate-300 leading-tight">Pronto (v16 attiva)</p>
             </div>
         </div>
 
@@ -128,11 +128,11 @@
                     <textarea id="system-prompt-input" rows="3" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500" placeholder="Rispondi in modo amichevole e conciso in italiano."></textarea>
                 </div>
 
-                <!-- Sezione Riconoscimento Vocale (v15) -->
+                <!-- Sezione Riconoscimento Vocale (v16) -->
                 <div class="pt-3 border-t border-slate-700/60 space-y-2.5">
                     <div class="flex items-center justify-between">
                         <div>
-                            <p class="text-xs font-semibold text-white">Solo mia voce (v15)</p>
+                            <p class="text-xs font-semibold text-white">Solo mia voce (v16)</p>
                             <p id="voice-profile-status" class="text-[11px] text-slate-400">Nessun profilo registrato.</p>
                         </div>
                         <label class="relative inline-flex items-center cursor-pointer">
@@ -417,6 +417,23 @@
                 if (tempCtx) try { tempCtx.close(); } catch (e) {}
                 enrollVoiceBtn.disabled = false;
                 enrollVoiceBtn.textContent = 'Registra la mia voce (3s)';
+            }
+        }
+
+        // ============================================================
+        // SCREEN WAKE LOCK (mantiene lo schermo acceso durante la sessione)
+        // ============================================================
+        async function requestWakeLock() {
+            if (!('wakeLock' in navigator)) return;
+            try {
+                if (wakeLock) return;
+                wakeLock = await navigator.wakeLock.request('screen');
+                wakeLock.addEventListener('release', () => {
+                    wakeLock = null;
+                });
+                addLog('Wake Lock attivo: schermo mantenuto acceso.');
+            } catch (err) {
+                addLog('Wake Lock non disponibile: ' + err.message);
             }
         }
 
@@ -808,7 +825,7 @@
             stopBtn.disabled = true;
 
             if (!silent) {
-                setStatus('Sessione terminata (v15)', 'bg-slate-400');
+                setStatus('Sessione terminata (v16)', 'bg-slate-400');
                 addLog('Sessione chiusa e risorse pulite.');
             }
         }
@@ -826,7 +843,7 @@
             cleanupSession(true);
 
             setStatus('Connessione in corso...', 'bg-amber-400');
-            addLog('Avvio connessione Gemini Live v15...');
+            addLog('Avvio connessione Gemini Live v16...');
 
             try {
                 // Richiesta microfono al tap utente
@@ -894,7 +911,7 @@
                             playBtn.disabled = true;
                             pauseBtn.disabled = false;
                             stopBtn.disabled = false;
-                            setStatus('In ascolto (Gemini Live v15)', 'bg-emerald-400');
+                            setStatus('In ascolto (Gemini Live v16)', 'bg-emerald-400');
                             await startMicrophone();
                             return;
                         }
@@ -939,7 +956,7 @@
 
                 ws.onclose = () => {
                     cleanupSession(true);
-                    setStatus('Disconnesso (v15)', 'bg-slate-400');
+                    setStatus('Disconnesso (v16)', 'bg-slate-400');
                 };
             } catch (err) {
                 addLog('Errore avvio: ' + err.message);
@@ -958,10 +975,19 @@
                 state.isPaused = false;
                 playBtn.disabled = true;
                 pauseBtn.disabled = false;
-                setStatus('In ascolto (Gemini Live v15)', 'bg-emerald-400');
+                setStatus('In ascolto (Gemini Live v16)', 'bg-emerald-400');
                 return;
             }
             startSession();
+        });
+
+        pauseBtn.addEventListener('click', () => {
+            if (!state.isConnected) return;
+            state.isPaused = true;
+            stopAllAudioPlayback();
+            playBtn.disabled = false;
+            pauseBtn.disabled = true;
+            setStatus('In pausa (v16)', 'bg-amber-400');
         });
 
         pauseBtn.addEventListener('click', () => {
@@ -996,7 +1022,7 @@
             voiceLockEnabled = voiceLockToggle.checked;
             localStorage.setItem('gemini_live_voice_lock', voiceLockEnabled ? 'true' : 'false');
             closeModal();
-            setStatus('Impostazioni salvate (v15)', 'bg-emerald-400');
+            setStatus('Impostazioni salvate (v16)', 'bg-emerald-400');
         });
 
         enrollVoiceBtn.addEventListener('click', enrollUserVoice);
