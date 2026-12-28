@@ -3,7 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Avatar 3D per Gemini Live v17</title>
+    <meta name="theme-color" content="#0f172a">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Gemini Live">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='40' fill='%230f172a'/%3E%3Ccircle cx='96' cy='96' r='54' fill='%230ea5e9'/%3E%3Ccircle cx='78' cy='90' r='10' fill='%23ffffff'/%3E%3Ccircle cx='114' cy='90' r='10' fill='%23ffffff'/%3E%3C/svg%3E">
+    <link id="pwa-manifest" rel="manifest" href="">
+    <title>Avatar 3D per Gemini Live v18</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Three.js -->
@@ -52,17 +59,30 @@
             <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]"></span>
             <div>
                 <h1 class="text-sm sm:text-base font-semibold leading-tight">Avatar Gemini Live</h1>
-                <p id="status-text" class="text-[11px] text-slate-300 leading-tight">Pronto (v17 attiva)</p>
+                <p id="status-text" class="text-[11px] text-slate-300 leading-tight">Pronto (v18 attiva)</p>
             </div>
         </div>
 
-        <!-- Bottone Impostazioni (Ingranaggio) -->
-        <button id="settings-btn" aria-label="Impostazioni" class="glass pointer-events-auto p-3 rounded-2xl shadow-lg hover:bg-slate-800/80 active:scale-95 transition-all text-slate-200 hover:text-white">
-            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="3"></circle>
-                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-            </svg>
-        </button>
+        <!-- Azioni Header: Schermo intero + Impostazioni -->
+        <div class="pointer-events-auto flex items-center gap-2">
+            <!-- Bottone Schermo intero -->
+            <button id="fullscreen-btn" aria-label="Schermo intero" title="Schermo intero" class="glass p-3 rounded-2xl shadow-lg hover:bg-slate-800/80 active:scale-95 transition-all text-slate-200 hover:text-white">
+                <svg id="fs-enter-icon" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path>
+                </svg>
+                <svg id="fs-exit-icon" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"></path>
+                </svg>
+            </button>
+
+            <!-- Bottone Impostazioni (Ingranaggio) -->
+            <button id="settings-btn" aria-label="Impostazioni" class="glass p-3 rounded-2xl shadow-lg hover:bg-slate-800/80 active:scale-95 transition-all text-slate-200 hover:text-white">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="3"></circle>
+                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                </svg>
+            </button>
+        </div>
     </header>
 
     <!-- Barra Controlli Inferiore: Play, Pausa, Stop -->
@@ -128,11 +148,11 @@
                     <textarea id="system-prompt-input" rows="3" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500" placeholder="Rispondi in modo amichevole e conciso in italiano."></textarea>
                 </div>
 
-                <!-- Sezione Riconoscimento Vocale (v17) -->
+                <!-- Sezione Riconoscimento Vocale (v18) -->
                 <div class="pt-3 border-t border-slate-700/60 space-y-2.5">
                     <div class="flex items-center justify-between">
                         <div>
-                            <p class="text-xs font-semibold text-white">Solo mia voce (v17)</p>
+                            <p class="text-xs font-semibold text-white">Solo mia voce (v18)</p>
                             <p id="voice-profile-status" class="text-[11px] text-slate-400">Nessun profilo registrato.</p>
                         </div>
                         <label class="relative inline-flex items-center cursor-pointer">
@@ -195,6 +215,9 @@
         const playBtn = document.getElementById('play-btn');
         const pauseBtn = document.getElementById('pause-btn');
         const stopBtn = document.getElementById('stop-btn');
+        const fullscreenBtn = document.getElementById('fullscreen-btn');
+        const fsEnterIcon = document.getElementById('fs-enter-icon');
+        const fsExitIcon = document.getElementById('fs-exit-icon');
         const settingsBtn = document.getElementById('settings-btn');
         const settingsModal = document.getElementById('settings-modal');
         const closeSettingsBtn = document.getElementById('close-settings-btn');
@@ -207,6 +230,56 @@
         const voiceProfileStatus = document.getElementById('voice-profile-status');
         const enrollVoiceBtn = document.getElementById('enroll-voice-btn');
         const clearVoiceBtn = document.getElementById('clear-voice-btn');
+
+        // ============================================================
+        // PWA MANIFEST DINAMICO E FULLSCREEN (v18)
+        // ============================================================
+        function initPwaManifest() {
+            const manifestEl = document.getElementById('pwa-manifest');
+            if (!manifestEl) return;
+            const iconSvg = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='108' fill='%230f172a'/%3E%3Ccircle cx='256' cy='256' r='144' fill='%230ea5e9'/%3E%3Ccircle cx='208' cy='240' r='26' fill='%23ffffff'/%3E%3Ccircle cx='304' cy='240' r='26' fill='%23ffffff'/%3E%3C/svg%3E";
+            const manifestData = {
+                name: 'Avatar 3D per Gemini Live',
+                short_name: 'Gemini Live',
+                description: 'Avatar vocale 3D interattivo per Gemini Live',
+                start_url: window.location.href,
+                scope: window.location.href.substring(0, window.location.href.lastIndexOf('/') + 1),
+                display: 'standalone',
+                orientation: 'portrait',
+                background_color: '#020617',
+                theme_color: '#0f172a',
+                icons: [
+                    { src: iconSvg, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' },
+                    { src: iconSvg, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }
+                ]
+            };
+            const blob = new Blob([JSON.stringify(manifestData)], { type: 'application/manifest+json' });
+            manifestEl.href = URL.createObjectURL(blob);
+        }
+        initPwaManifest();
+
+        function updateFullscreenIcons() {
+            const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+            fsEnterIcon.classList.toggle('hidden', isFs);
+            fsExitIcon.classList.toggle('hidden', !isFs);
+        }
+
+        fullscreenBtn.addEventListener('click', async () => {
+            try {
+                if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+                    const el = document.documentElement;
+                    if (el.requestFullscreen) await el.requestFullscreen();
+                    else if (el.webkitRequestFullscreen) await el.webkitRequestFullscreen();
+                } else {
+                    if (document.exitFullscreen) await document.exitFullscreen();
+                    else if (document.webkitExitFullscreen) await document.webkitExitFullscreen();
+                }
+            } catch (err) {
+                addLog('Fullscreen non supportato: ' + err.message);
+            }
+        });
+        document.addEventListener('fullscreenchange', updateFullscreenIcons);
+        document.addEventListener('webkitfullscreenchange', updateFullscreenIcons);
 
         // Stato filtro vocale (v15)
         let voiceProfile = null; // { meanPitch, stdPitch, minPitch, maxPitch }
@@ -869,7 +942,7 @@
             stopBtn.disabled = true;
 
             if (!silent) {
-                setStatus('Sessione terminata (v17)', 'bg-slate-400');
+                setStatus('Sessione terminata (v18)', 'bg-slate-400');
                 addLog('Sessione chiusa e risorse pulite.');
             }
         }
@@ -887,7 +960,7 @@
             cleanupSession(true);
 
             setStatus('Connessione in corso...', 'bg-amber-400');
-            addLog('Avvio connessione Gemini Live v17...');
+            addLog('Avvio connessione Gemini Live v18...');
 
             try {
                 // Recupera la posizione e il fuso orario locale in parallelo all'avvio
@@ -961,7 +1034,7 @@
                             playBtn.disabled = true;
                             pauseBtn.disabled = false;
                             stopBtn.disabled = false;
-                            setStatus('In ascolto (Gemini Live v17)', 'bg-emerald-400');
+                            setStatus('In ascolto (Gemini Live v18)', 'bg-emerald-400');
                             await startMicrophone();
                             return;
                         }
@@ -1006,7 +1079,7 @@
 
                 ws.onclose = () => {
                     cleanupSession(true);
-                    setStatus('Disconnesso (v17)', 'bg-slate-400');
+                    setStatus('Disconnesso (v18)', 'bg-slate-400');
                 };
             } catch (err) {
                 addLog('Errore avvio: ' + err.message);
@@ -1025,10 +1098,19 @@
                 state.isPaused = false;
                 playBtn.disabled = true;
                 pauseBtn.disabled = false;
-                setStatus('In ascolto (Gemini Live v17)', 'bg-emerald-400');
+                setStatus('In ascolto (Gemini Live v18)', 'bg-emerald-400');
                 return;
             }
             startSession();
+        });
+
+        pauseBtn.addEventListener('click', () => {
+            if (!state.isConnected) return;
+            state.isPaused = true;
+            stopAllAudioPlayback();
+            playBtn.disabled = false;
+            pauseBtn.disabled = true;
+            setStatus('In pausa (v18)', 'bg-amber-400');
         });
 
         pauseBtn.addEventListener('click', () => {
@@ -1063,7 +1145,7 @@
             voiceLockEnabled = voiceLockToggle.checked;
             localStorage.setItem('gemini_live_voice_lock', voiceLockEnabled ? 'true' : 'false');
             closeModal();
-            setStatus('Impostazioni salvate (v17)', 'bg-emerald-400');
+            setStatus('Impostazioni salvate (v18)', 'bg-emerald-400');
         });
 
         enrollVoiceBtn.addEventListener('click', enrollUserVoice);
