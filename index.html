@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Avatar 3D per Gemini Live v16</title>
+    <title>Avatar 3D per Gemini Live v17</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Three.js -->
@@ -52,7 +52,7 @@
             <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]"></span>
             <div>
                 <h1 class="text-sm sm:text-base font-semibold leading-tight">Avatar Gemini Live</h1>
-                <p id="status-text" class="text-[11px] text-slate-300 leading-tight">Pronto (v16 attiva)</p>
+                <p id="status-text" class="text-[11px] text-slate-300 leading-tight">Pronto (v17 attiva)</p>
             </div>
         </div>
 
@@ -128,11 +128,11 @@
                     <textarea id="system-prompt-input" rows="3" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500" placeholder="Rispondi in modo amichevole e conciso in italiano."></textarea>
                 </div>
 
-                <!-- Sezione Riconoscimento Vocale (v16) -->
+                <!-- Sezione Riconoscimento Vocale (v17) -->
                 <div class="pt-3 border-t border-slate-700/60 space-y-2.5">
                     <div class="flex items-center justify-between">
                         <div>
-                            <p class="text-xs font-semibold text-white">Solo mia voce (v16)</p>
+                            <p class="text-xs font-semibold text-white">Solo mia voce (v17)</p>
                             <p id="voice-profile-status" class="text-[11px] text-slate-400">Nessun profilo registrato.</p>
                         </div>
                         <label class="relative inline-flex items-center cursor-pointer">
@@ -187,6 +187,7 @@
         let nextPlayTime = 0;
         let activeAudioSources = [];
         let wakeLock = null;
+        let userLocationContext = '';
 
         // Riferimenti UI
         const statusDot = document.getElementById('status-dot');
@@ -423,6 +424,49 @@
         // ============================================================
         // SCREEN WAKE LOCK (mantiene lo schermo acceso durante la sessione)
         // ============================================================
+        async function getUserLocationContext() {
+            const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Rome';
+            const nowStr = new Date().toLocaleString('it-IT', { timeZone: tz, dateStyle: 'full', timeStyle: 'short' });
+            let locationLabel = 'sconosciuta';
+
+            if ('geolocation' in navigator) {
+                try {
+                    const pos = await new Promise((resolve, reject) => {
+                        navigator.geolocation.getCurrentPosition(resolve, reject, {
+                            enableHighAccuracy: false,
+                            timeout: 4500,
+                            maximumAge: 300000
+                        });
+                    });
+                    const lat = pos.coords.latitude.toFixed(4);
+                    const lon = pos.coords.longitude.toFixed(4);
+                    locationLabel = `lat ${lat}, lon ${lon}`;
+
+                    // Reverse geocoding leggero (OpenStreetMap Nominatim) per ottenere città e paese
+                    try {
+                        const geoRes = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&accept-language=it`);
+                        if (geoRes.ok) {
+                            const geoData = await geoRes.json();
+                            const addr = geoData.address || {};
+                            const city = addr.city || addr.town || addr.village || addr.municipality || addr.county || '';
+                            const country = addr.country || '';
+                            if (city || country) {
+                                locationLabel = [city, country].filter(Boolean).join(', ') + ` (${lat}, ${lon})`;
+                            }
+                        }
+                    } catch (e) {
+                        // Se il reverse geocoding fallisce, mantiene le coordinate GPS
+                    }
+                } catch (err) {
+                    addLog('Geolocalizzazione non disponibile o negata: ' + err.message);
+                }
+            }
+
+            userLocationContext = `\n[Contesto locale dell'utente: Posizione attuale = ${locationLabel}. Fuso orario = ${tz}. Data e ora locale = ${nowStr}. Usa sempre questi dati per rispondere a domande su ora, data, meteo o luoghi vicini.]`;
+            addLog('Contesto posizione pronto: ' + locationLabel);
+            return userLocationContext;
+        }
+
         async function requestWakeLock() {
             if (!('wakeLock' in navigator)) return;
             try {
@@ -825,7 +869,7 @@
             stopBtn.disabled = true;
 
             if (!silent) {
-                setStatus('Sessione terminata (v16)', 'bg-slate-400');
+                setStatus('Sessione terminata (v17)', 'bg-slate-400');
                 addLog('Sessione chiusa e risorse pulite.');
             }
         }
@@ -843,9 +887,12 @@
             cleanupSession(true);
 
             setStatus('Connessione in corso...', 'bg-amber-400');
-            addLog('Avvio connessione Gemini Live v16...');
+            addLog('Avvio connessione Gemini Live v17...');
 
             try {
+                // Recupera la posizione e il fuso orario locale in parallelo all'avvio
+                const locationPromise = getUserLocationContext();
+
                 // Richiesta microfono al tap utente
                 micStream = await navigator.mediaDevices.getUserMedia({
                     audio: {
@@ -864,11 +911,14 @@
                 // Attiva il Wake Lock dopo che microfono e audio sono già pronti (senza bloccare)
                 requestWakeLock();
 
+                const locInfo = await locationPromise;
+
                 const url = `${WS_URL_BASE}?key=${encodeURIComponent(apiKey)}`;
                 ws = new WebSocket(url);
 
                 ws.onopen = () => {
                     addLog('WebSocket aperto. Invio setup...');
+                    const basePrompt = systemPromptInput.value.trim() || 'Rispondi in italiano.';
                     const setupMsg = {
                         setup: {
                             model: MODEL_NAME,
@@ -883,7 +933,7 @@
                                 }
                             },
                             systemInstruction: {
-                                parts: [{ text: systemPromptInput.value.trim() || 'Rispondi in italiano.' }]
+                                parts: [{ text: basePrompt + locInfo }]
                             },
                             tools: [{ googleSearch: {} }]
                         }
@@ -911,7 +961,7 @@
                             playBtn.disabled = true;
                             pauseBtn.disabled = false;
                             stopBtn.disabled = false;
-                            setStatus('In ascolto (Gemini Live v16)', 'bg-emerald-400');
+                            setStatus('In ascolto (Gemini Live v17)', 'bg-emerald-400');
                             await startMicrophone();
                             return;
                         }
@@ -956,7 +1006,7 @@
 
                 ws.onclose = () => {
                     cleanupSession(true);
-                    setStatus('Disconnesso (v16)', 'bg-slate-400');
+                    setStatus('Disconnesso (v17)', 'bg-slate-400');
                 };
             } catch (err) {
                 addLog('Errore avvio: ' + err.message);
@@ -975,7 +1025,7 @@
                 state.isPaused = false;
                 playBtn.disabled = true;
                 pauseBtn.disabled = false;
-                setStatus('In ascolto (Gemini Live v16)', 'bg-emerald-400');
+                setStatus('In ascolto (Gemini Live v17)', 'bg-emerald-400');
                 return;
             }
             startSession();
@@ -987,16 +1037,7 @@
             stopAllAudioPlayback();
             playBtn.disabled = false;
             pauseBtn.disabled = true;
-            setStatus('In pausa (v16)', 'bg-amber-400');
-        });
-
-        pauseBtn.addEventListener('click', () => {
-            if (!state.isConnected) return;
-            state.isPaused = true;
-            stopAllAudioPlayback();
-            playBtn.disabled = false;
-            pauseBtn.disabled = true;
-            setStatus('In pausa (v15)', 'bg-amber-400');
+            setStatus('In pausa (v17)', 'bg-amber-400');
         });
 
         stopBtn.addEventListener('click', () => {
@@ -1022,7 +1063,7 @@
             voiceLockEnabled = voiceLockToggle.checked;
             localStorage.setItem('gemini_live_voice_lock', voiceLockEnabled ? 'true' : 'false');
             closeModal();
-            setStatus('Impostazioni salvate (v16)', 'bg-emerald-400');
+            setStatus('Impostazioni salvate (v17)', 'bg-emerald-400');
         });
 
         enrollVoiceBtn.addEventListener('click', enrollUserVoice);
